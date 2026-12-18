@@ -1,4 +1,4 @@
-const { WorkflowError, applyAction } = require('./workflow');
+const { WorkflowError, applyAction, previewPlan } = require('./workflow');
 
 async function handleRequest({ method, path, body, store }) {
   try {
@@ -10,6 +10,9 @@ async function handleRequest({ method, path, body, store }) {
       const input = body === undefined ? {} : body;
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { status: 400, body: { error: 'Expected a JSON object.' } };
+      }
+      if (path === '/api/plans/preview') {
+        return { status: 200, body: await previewPlan(await store.read(), input) };
       }
       const state = await store.update((current) => applyAction(current, path, input));
       return { status: 200, body: state };

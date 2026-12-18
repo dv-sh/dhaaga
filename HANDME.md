@@ -12,12 +12,16 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 - The app uses plain HTML, CSS and JavaScript in the browser and Node.js on the backend. Local runs use SQLite. AWS deployment is defined using SAM for API Gateway, Lambda, and DynamoDB. Amplify Hosting is the intended frontend host.
 - The local browser demo and automated tests passed. Two competing claims produced one winner and one conflict. Revising a pickup from 20 to 12 restored eight units to available stock. Delivery moved the quantity from reserved to delivered, and the resulting state survived a restart. Lambda was also checked with a mocked DynamoDB client. A live AWS deployment still needs to be created and tested.
 - The demo has no authentication. The coordinator view and chosen volunteer name are UI controls, and the backend trusts the supplied demo identity. Use fictional stock, shelters and people. Real-world use would need authenticated roles and server-side identity checks.
+- The coordinator can submit multiple item lines and preview an optimized plan. The scheduler prioritizes total units covered, then lowest estimated volunteer time, then fewer trips. It compares up to 12 matching points, assumes one collection point per trip, and charges eight minutes of handling plus manually entered one-way travel time. Travel times in the demo are fixtures.
+- A confirmed plan creates one bundled pickup per collection point. Bundle cancellation releases all reservations, and delivery credits each item line. Single-item pickups from earlier versions still work. To revise a scheduled bundle, cancel and replan. A volunteer can accept extra stock from the same point for the same shelter before confirming delivery.
 
 ## Run and verify
 
 Use Node.js 24. From the repository root, run `node server.js` and open [the local app](http://127.0.0.1:3000). Run `node --test` for the local integration test. SQLite persists in `.local/` by default. For an isolated demo, start a separate process with `BLANKET_RUN_DB=:memory:` and a different `PORT`. See [README.md](README.md) for PowerShell and AWS deployment instructions.
 
 The seed has 30 blankets at the Campus Collection Desk, a 20-blanket request at North Gate Shelter, and an existing open pickup reserving those 20. Start two volunteer tabs before clicking **Claim**. One succeeds, the other sees the conflict and refreshes. Open **Revise** from the coordinator view and change both fields to 12. Verify 18 available, 12 reserved and zero delivered. Return to the winning volunteer's tab, refresh, and confirm delivery.
+
+For the scheduler, click **Try sample plan → Preview plan**. The sample compares one bundled 20-minute trip against two nearest-first trips totalling 27 minutes. Raise Community Depot's travel estimate to 30 to see the two desks win. A preview is read-only. Confirmation recomputes the plan against current inventory and demand and checks that it matches the preview before creating the bundle.
 
 ## Code map
 
@@ -27,6 +31,7 @@ The seed has 30 blankets at the Campus Collection Desk, a 20-blanket request at 
 | [server.js](server.js) | Serves static assets and adapts HTTP requests to the shared API. Uses a SQLite transaction for writes. |
 | [app/api.js](app/api.js) | Dispatches API requests and turns workflow errors into HTTP responses. |
 | [app/workflow.js](app/workflow.js) | Owns seed data, validation, and stock, request, and pickup changes. Keep business rules here so both runtimes behave the same. |
+| [app/scheduler.js](app/scheduler.js) | Compares collection point subsets and scores trip plans, including uncovered demand and the nearest-first baseline. |
 | [app/lambda.js](app/lambda.js) | API Gateway adapter and DynamoDB persistence. Conditional writes use a drive version and retry against fresh state when another request writes first. |
 | [template.yaml](template.yaml) | AWS SAM resources, Lambda permissions, CORS origin parameter, and API base URL output. |
 | [test/workflow.test.js](test/workflow.test.js) | Integration test over HTTP with two server processes sharing a temporary SQLite database. |

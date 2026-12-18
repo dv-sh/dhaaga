@@ -1,4 +1,5 @@
-const { randomUUID } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
+const { getSites, optimize, outstanding, MAX_POINTS } = require("./scheduler");
 
 const MAX_LABEL_LENGTH = 100;
 const MAX_QUANTITY = 100_000;
@@ -50,14 +51,87 @@ function addStock(state, body) {
 }
 
 function addRequest(state, body) {
+  const shelter = requiredText(body, "shelter");
+  const items = Object.hasOwn(body, "items") ? body.items : [body];
+  if (!Array.isArray(items) || !items.length || items.length > 20) {
+    throw new WorkflowError(400, "Enter between 1 and 20 item lines.");
+  }
+  for (const line of items) {
+    if (!line || typeof line !== "object" || Array.isArray(line)) {
+      throw new WorkflowError(400, "Each request line needs an item and quantity.");
+    }
+    addRequestLine(state, shelter, line);
+  }
+}
+
+function addRequestLine(state, shelter, body) {
   state.requests.push({
     id: randomUUID(),
-    shelter: requiredText(body, "shelter"),
+    shelter,
     item: requiredText(body, "item"),
     needed: positiveInteger(body, "needed"),
     reserved: 0,
     delivered: 0,
   });
+}
+
+function previewPlan(state, body) {
+  const shelter = requiredText(body, "shelter");
+  const requests = state.requests.filter((request) => request.shelter === shelter && outstanding(request) > 0);
+  if (!requests.length) throw new WorkflowError(409, "This shelter has no unallocated demand.");
+  const eligible = getSites(state.stock, requests);
+  if (eligible.size > MAX_POINTS) {
+    throw new WorkflowError(400, `Automatic scheduling supports at most ${MAX_POINTS} matching collection points.`);
+  }
+  if (!Array.isArray(body.times)) throw new WorkflowError(400, "Enter travel times for the collection points.");
+  const times = new Map(body.times.map((entry) => [entry?.location, entry?.minutes]));
+  const sites = Array.from(eligible, ([location, stock]) => {
+    const travel = times.get(location);
+    if (!Number.isInteger(travel) || travel < 1 || travel > 1440) {
+      throw new WorkflowError(400, `Enter a travel time from 1 to 1440 minutes for ${location}.`);
+    }
+    return { location, stock, travel };
+  });
+  const plan = { shelter, ...optimize(requests, sites) };
+  return { ...plan, token: createHash("sha256").update(JSON.stringify(plan)).digest("hex") };
+}
+
+function confirmPlan(state, body) {
+  const plan = previewPlan(state, body);
+  if (body.token !== plan.token) {
+    throw new WorkflowError(409, "Stock or demand changed. Preview the plan again before scheduling.");
+  }
+  if (!plan.trips.length) throw new WorkflowError(409, "There is no matching stock to schedule.");
+  for (const trip of plan.trips) {
+    for (const line of trip.lines) {
+      const stock = findRecord(state.stock, line.stock_id, "Stock entry");
+      const request = findRecord(state.requests, line.request_id, "Shelter request");
+      reserve(stock, request, line.quantity);
+    }
+    state.pickups.push({
+      id: randomUUID(),
+      location: trip.location,
+      shelter: plan.shelter,
+      status: "open",
+      volunteer: null,
+      items: trip.lines,
+      minutes: trip.minutes,
+    });
+  }
+}
+
+function loadSchedulerDemo(state) {
+  if (state.schedulerDemo) throw new WorkflowError(409, "The scheduler demo is already loaded.");
+  const shelter = "Winter House Shelter";
+  const items = [{ item: "Jackets", needed: 5 }, { item: "Pairs of socks", needed: 7 }, { item: "Caps", needed: 4 }];
+  addRequest(state, { shelter, items });
+  const locations = [{ location: "West Gate Desk", minutes: 5 }, { location: "Sports Hall Desk", minutes: 6 },
+    { location: "Community Depot", minutes: 12 }];
+  for (const [index, item] of items.entries()) {
+    addStock(state, { ...item, location: locations[index === 0 ? 0 : 1].location, total: item.needed });
+    addStock(state, { ...item, location: locations[2].location, total: item.needed });
+  }
+  state.schedulerDemo = { shelter, times: [...locations, { location: "Library Drop-off", minutes: 30 }] };
 }
 
 function reserve(stock, request, difference, needed = request.needed) {
@@ -123,22 +197,56 @@ function revise(pickup, stock, request, body) {
   pickup.quantity = quantity;
 }
 
-function cancel(pickup, stock, request) {
+function pickupLines(pickup) {
+  return pickup.items || [pickup];
+}
+
+function cancel(state, pickup) {
   requireActivePickup(pickup);
-  reserve(stock, request, -pickup.quantity);
+  for (const line of pickupLines(pickup)) {
+    const stock = findRecord(state.stock, line.stock_id, "Stock entry");
+    const request = findRecord(state.requests, line.request_id, "Shelter request");
+    reserve(stock, request, -line.quantity);
+  }
   pickup.status = "cancelled";
 }
 
-function deliver(pickup, request, body) {
+function requireAssignedVolunteer(pickup, body) {
   const volunteer = requiredText(body, "volunteer");
   if (pickup.status !== "claimed") {
-    throw new WorkflowError(409, "Only claimed pickups can be marked delivered.");
+    throw new WorkflowError(409, "This action requires a claimed pickup.");
   }
   if (pickup.volunteer !== volunteer) {
-    throw new WorkflowError(403, "Only the volunteer who claimed this pickup can mark it delivered.");
+    throw new WorkflowError(403, "Only the assigned volunteer can perform this action.");
   }
-  request.reserved -= pickup.quantity;
-  request.delivered += pickup.quantity;
+}
+
+function addToPickup(state, pickup, body) {
+  requireAssignedVolunteer(pickup, body);
+  const quantity = positiveInteger(body, "quantity");
+  const stock = findRecord(state.stock, requiredText(body, "stock_id"), "Stock entry");
+  const request = findRecord(state.requests, requiredText(body, "request_id"), "Shelter request");
+  if (stock.location !== pickup.location || request.shelter !== pickup.shelter ||
+      stock.item.toLowerCase() !== request.item.toLowerCase()) {
+    throw new WorkflowError(400, "An extra item must match this pickup’s collection point and shelter.");
+  }
+  reserve(stock, request, quantity);
+  const items = pickup.items || [{
+    stock_id: pickup.stock_id, request_id: pickup.request_id, item: pickup.item, quantity: pickup.quantity,
+  }];
+  const existing = items.find((line) => line.stock_id === stock.id && line.request_id === request.id);
+  if (existing) existing.quantity += quantity;
+  else items.push({ stock_id: stock.id, request_id: request.id, item: request.item, quantity });
+  pickup.items = items;
+}
+
+function deliver(state, pickup, body) {
+  requireAssignedVolunteer(pickup, body);
+  for (const line of pickupLines(pickup)) {
+    const request = findRecord(state.requests, line.request_id, "Shelter request");
+    request.reserved -= line.quantity;
+    request.delivered += line.quantity;
+  }
   pickup.status = "delivered";
 }
 
@@ -146,6 +254,8 @@ const createActions = new Map([
   ["/api/stock", addStock],
   ["/api/requests", addRequest],
   ["/api/pickups", createPickup],
+  ["/api/plans/confirm", confirmPlan],
+  ["/api/demo/scheduler", loadSchedulerDemo],
 ]);
 
 // Storage applies the action to an isolated copy and commits it atomically.
@@ -159,7 +269,7 @@ function applyAction(state, path, body) {
     return;
   }
 
-  const route = /^\/api\/pickups\/([^/]+)\/(claim|revise|cancel|deliver)$/.exec(path);
+  const route = /^\/api\/pickups\/([^/]+)\/(claim|revise|cancel|deliver|add-item)$/.exec(path);
   if (!route) {
     throw new WorkflowError(404, "This action was not found.");
   }
@@ -170,18 +280,23 @@ function applyAction(state, path, body) {
     return;
   }
 
-  const request = findRecord(state.requests, pickup.request_id, "Shelter request");
   if (action === "deliver") {
-    deliver(pickup, request, body);
+    deliver(state, pickup, body);
+    return;
+  }
+  if (action === "add-item") {
+    addToPickup(state, pickup, body);
+    return;
+  }
+  if (action === "cancel") {
+    cancel(state, pickup);
     return;
   }
 
+  if (pickup.items) throw new WorkflowError(409, "Cancel this bundle and generate a new plan to revise it.");
+  const request = findRecord(state.requests, pickup.request_id, "Shelter request");
   const stock = findRecord(state.stock, pickup.stock_id, "Stock entry");
-  if (action === "revise") {
-    revise(pickup, stock, request, body);
-  } else {
-    cancel(pickup, stock, request);
-  }
+  revise(pickup, stock, request, body);
 }
 
 function seedState() {
@@ -227,4 +342,4 @@ function seedState() {
   return state;
 }
 
-module.exports = { WorkflowError, seedState, applyAction };
+module.exports = { WorkflowError, seedState, applyAction, previewPlan };

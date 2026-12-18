@@ -35,7 +35,8 @@ async function api(path, body) {
   const response = await fetch(apiBase + "/api" + path, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `The request failed (${response.status}).`);
-  if (!Array.isArray(data.pickups) || !Array.isArray(data.stock) || !Array.isArray(data.requests)) {
+  if (path !== "/plans/preview" &&
+      (!Array.isArray(data.pickups) || !Array.isArray(data.stock) || !Array.isArray(data.requests))) {
     throw new Error("The server returned an unexpected response.");
   }
   return data;
@@ -85,8 +86,14 @@ function renderCoordinator() {
     <section class="panel">
       <header class="panel-head">
         <div><h2>Pickup board</h2><p>Assignments from collection points to shelters</p></div>
-        <button class="primary" data-action="schedule">Schedule pickup</button>
+        <div class="actions">
+          <button class="secondary" data-action="schedule">Schedule manually</button>
+          <button class="primary" data-action="planner">Optimize pickups</button>
+        </div>
       </header>
+      <div class="entry"><div><strong>Scheduler demo</strong><span class="entry-note">Compare nearby desks with one depot that has the full request.</span></div>
+        <button class="secondary" data-action="scheduler-demo">Try sample plan</button>
+      </div>
       ${renderPickups(state.pickups)}
     </section>
     <div class="grid">
@@ -135,7 +142,8 @@ function renderPickups(pickups) {
     <tbody>${pickups.map((pickup) => `
       <tr>
         <td class="route"><strong>${escapeHtml(pickup.location)}</strong><small>To ${escapeHtml(pickup.shelter)}</small></td>
-        <td>${pickup.quantity} × ${escapeHtml(pickup.item)}</td>
+        <td>${(pickup.items || [pickup]).map(bundleLine).join("<br>")}
+          ${pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
         <td><span class="badge ${escapeHtml(pickup.status)}">${escapeHtml(statusNames[pickup.status])}</span></td>
         <td>${pickup.volunteer ? escapeHtml(pickup.volunteer) : "Unassigned"}</td>
         <td><div class="actions">${pickupActions(pickup)}</div></td>
@@ -143,17 +151,34 @@ function renderPickups(pickups) {
   </table></div>`;
 }
 
+function bundleLine({ item, quantity }) {
+  return `${quantity} × ${escapeHtml(item)}`;
+}
+
+function availableExtras(pickup) {
+  return state.requests.filter((request) => request.shelter === pickup.shelter &&
+    request.needed > request.reserved + request.delivered).flatMap((request) =>
+    state.stock.filter((stock) => stock.location === pickup.location && stock.available > 0 &&
+      stock.item.toLowerCase() === request.item.toLowerCase()).map((stock) => ({
+      stock_id: stock.id,
+      request_id: request.id,
+      item: request.item,
+      quantity: Math.min(stock.available, request.needed - request.reserved - request.delivered)
+    })));
+}
+
 function pickupActions(pickup) {
   const id = escapeHtml(pickup.id);
   if (view === "coordinator" && ["open", "claimed"].includes(pickup.status)) {
-    return `<button class="secondary" data-action="revise" data-id="${id}">Revise</button>
+    return `${pickup.items ? "" : `<button class="secondary" data-action="revise" data-id="${id}">Revise</button>`}
       <button class="danger" data-action="cancel" data-id="${id}">Cancel</button>`;
   }
   if (view === "volunteer" && pickup.status === "open") {
     return `<button class="primary" data-action="claim" data-id="${id}">Claim</button>`;
   }
   if (view === "volunteer" && pickup.status === "claimed" && pickup.volunteer === volunteer) {
-    return `<button class="primary" data-action="deliver" data-id="${id}">Confirm delivery</button>`;
+    return `${availableExtras(pickup).length ? `<button class="secondary" data-action="extras" data-id="${id}">Take extra items?</button>` : ""}
+      <button class="primary" data-action="deliver" data-id="${id}">Confirm delivery</button>`;
   }
   return "";
 }
@@ -178,6 +203,7 @@ function openEditor(title, markup, label, save) {
   document.querySelector("#editor-title").textContent = title;
   fields.innerHTML = markup;
   editorError.hidden = true;
+  submitEditor.hidden = false;
   submitEditor.textContent = label;
   saveEditor = save;
   editor.showModal();
@@ -190,9 +216,100 @@ function createStock() {
 }
 
 function createRequest() {
-  openEditor("Add shelter request", field("Shelter", "shelter") + field("Item", "item") +
-    field("Quantity needed", "needed", "number"), "Add request", (values) =>
-      change("/requests", { ...values, needed: Number(values.needed) }, "Shelter request added."));
+  const row = () => `<div class="request-line">${field("Item", "item")} ${field("Quantity needed", "needed", "number")}</div>`;
+  openEditor("Add shelter request", field("Shelter", "shelter") + `<div id="request-lines">${row()}</div>
+    <button class="secondary" id="add-request-line" type="button">Add another item</button>`, "Add request", ({ shelter }) => {
+    const items = Array.from(fields.querySelectorAll(".request-line"), (line) => ({
+      item: line.querySelector('[name="item"]').value,
+      needed: Number(line.querySelector('[name="needed"]').value)
+    }));
+    return change("/requests", { shelter, items }, "Shelter request added.");
+  });
+  const lines = fields.querySelector("#request-lines");
+  fields.querySelector("#add-request-line").addEventListener("click", (event) => {
+    lines.insertAdjacentHTML("beforeend", row());
+    lines.lastElementChild.querySelector("input").focus();
+    event.target.disabled = lines.children.length >= 20;
+  });
+}
+
+function planner(preselected = "") {
+  const openRequests = state.requests.filter((request) => request.needed > request.delivered + request.reserved);
+  const shelters = [...new Set(openRequests.map(({ shelter }) => shelter))];
+  if (!shelters.length) {
+    showFeedback("All shelter items are already reserved or delivered.");
+    return;
+  }
+
+  let locations = [];
+  openEditor("Optimize pickups", selectField("Shelter", "shelter",
+    shelters.map((shelter) => ({ id: shelter, text: shelter }))) + '<div id="travel-times"></div>',
+  "Preview plan", async (values) => {
+    const criteria = { shelter: values.shelter, times: locations.map((location, index) =>
+      ({ location, minutes: Number(values[`travel-${index}`]) })) };
+    await renderPlan(criteria);
+    return false;
+  });
+
+  const shelterField = editorForm.elements.shelter;
+  const showTimes = () => {
+    const shelter = shelterField.value;
+    const items = new Set(openRequests.filter((request) => request.shelter === shelter)
+      .map((request) => request.item.toLowerCase()));
+    locations = [...new Set(state.stock.filter((stock) => stock.available > 0 && items.has(stock.item.toLowerCase()))
+      .map(({ location }) => location))];
+    const sample = state.schedulerDemo?.shelter === shelter ? state.schedulerDemo.times : [];
+    fields.querySelector("#travel-times").innerHTML = shelter ?
+      `<p>Enter one-way travel time to this shelter. Each trip also includes 8 minutes for handling.</p>
+      ${locations.map((location, index) => field(`${escapeHtml(location)} · travel minutes`, `travel-${index}`, "number",
+        sample.find((entry) => entry.location === location)?.minutes ?? "")).join("") ||
+        "<p>There is no available stock for these items.</p>"}` : "";
+  };
+  shelterField.addEventListener("change", showTimes);
+  shelterField.value = shelters.includes(preselected) ? preselected : shelters[0];
+  showTimes();
+}
+
+async function renderPlan(criteria) {
+  const plan = await api("/plans/preview", criteria);
+  const saved = plan.nearest.minutes - plan.minutes;
+  document.querySelector("#editor-title").textContent = "Suggested pickup plan";
+  fields.innerHTML = `<p><strong>${escapeHtml(plan.shelter)}</strong></p>
+    <p><strong>${plan.trips.length} ${plan.trips.length === 1 ? "trip" : "trips"} · ${plan.minutes} min · ${plan.covered} units covered</strong></p>
+    <p>Nearest-first: ${plan.nearest.trips} ${plan.nearest.trips === 1 ? "trip" : "trips"} · ${plan.nearest.minutes} min.
+      ${saved > 0 ? `This plan saves <strong>${saved} minutes</strong>.` : ""}</p>
+    ${plan.trips.map((trip) => `<div class="entry"><div><strong>${escapeHtml(trip.location)}</strong>
+      <span class="entry-note">${trip.lines.map(bundleLine).join(" · ")}</span></div><span>${trip.minutes} min</span></div>`).join("")}
+    ${plan.shortages.length ? `<p><strong>Still needed</strong> · ${plan.shortages.map(bundleLine).join(" · ")}</p>` : ""}
+    ${!plan.trips.length ? "<p>No matching stock can be scheduled.</p>" : ""}`;
+  submitEditor.hidden = !plan.trips.length;
+  submitEditor.textContent = "Schedule plan";
+  saveEditor = () => change("/plans/confirm", { ...criteria, token: plan.token },
+    `${plan.trips.length === 1 ? "One bundled pickup" : `${plan.trips.length} pickups`} scheduled.`);
+  fields.tabIndex = -1;
+  fields.focus();
+}
+
+async function schedulerDemo() {
+  pending = true;
+  try {
+    if (!state.schedulerDemo) await change("/demo/scheduler", {}, "Sample stock and shelter request loaded.");
+    planner(state.schedulerDemo.shelter);
+  } catch (error) {
+    await load();
+    showFeedback(error.message, true);
+  } finally {
+    pending = false;
+  }
+}
+
+function offerExtras(id) {
+  const pickup = state.pickups.find((entry) => entry.id === id);
+  const extras = availableExtras(pickup);
+  openEditor("Take extra items?", `<p>These items are at the same collection point and needed by ${escapeHtml(pickup.shelter)}.</p>` +
+    selectField("Extra items", "extra", extras.map((entry, index) => ({ id: index, text: `${entry.quantity} × ${entry.item}` }))),
+  "Add to my pickup", ({ extra }) => change(`/pickups/${encodeURIComponent(id)}/add-item`,
+    { ...extras[Number(extra)], volunteer }, "Extra items added to your pickup."));
 }
 
 function schedulePickup() {
@@ -297,9 +414,12 @@ dashboard.addEventListener("click", (event) => {
     stock: createStock,
     request: createRequest,
     schedule: schedulePickup,
+    planner: planner,
+    "scheduler-demo": schedulerDemo,
     refresh: load,
     revise: () => editPickup(action, id),
     cancel: () => editPickup(action, id),
+    extras: () => offerExtras(id),
     claim: () => volunteerAction(button),
     deliver: () => volunteerAction(button)
   };
@@ -313,9 +433,11 @@ editorForm.addEventListener("submit", async (event) => {
   submitEditor.disabled = true;
   editorError.hidden = true;
   try {
-    await saveEditor(Object.fromEntries(new FormData(editorForm)));
-    editor.close();
-    feedback.focus();
+    const result = await saveEditor(Object.fromEntries(new FormData(editorForm)));
+    if (result !== false) {
+      editor.close();
+      feedback.focus();
+    }
   } catch (error) {
     editorError.textContent = error.message;
     editorError.hidden = false;
