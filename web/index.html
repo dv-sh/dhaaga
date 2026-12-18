@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./badge-help.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -26,11 +27,6 @@
             <button data-view="volunteer" aria-pressed="false">Volunteer</button>
           </nav>
         </div>
-        <div class="dispatch-art" aria-hidden="true"><pre class="ascii-van">          _ _ _ _ _
-     ____|\\_\\_\\_\\_\\|_
-  __/ [_]  | BLANKETS |
- |_________|__________|
-    (___)       (___)</pre></div>
       </div>
     </section>
     <div class="frame workspace">
@@ -57,5 +53,6 @@
       </div>
     </form>
   </dialog>
+  <div id="badge-tooltip" class="badge-tooltip" aria-hidden="true" hidden></div>
 </body>
 </html>

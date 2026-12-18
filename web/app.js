@@ -203,13 +203,13 @@ function renderPickups(pickups) {
           ${routes.length > 1 ? `<span class="entry-note">Option ${index + 1} of ${routes.length} for this bundle</span>` : ""}</td>
         <td role="cell" data-label="Bundle">${(pickup.items || [pickup]).map(bundleLine).join("<br>")}
           ${showEstimate ? `<div class="pickup-tags">
-            ${pickup.needed_today ? '<span class="badge urgent">Needed <strong>today</strong></span>' : ""}
-            ${pickup.completes_request ? '<span class="badge open">Completes the request</span>' : ""}
-            ${route.easy_to_carry ? '<span class="badge open" title="Estimated bundle weight is 5 kg or less">Easy to carry</span>' : ""}
+            ${pickup.needed_today ? pickupTag("Needed today", "At least one item in this bundle is due today, Delhi time.", "urgent") : ""}
+            ${pickup.completes_request ? pickupTag("Completes the request", "This bundle covers every item the shelter is still waiting for.") : ""}
+            ${route.easy_to_carry ? pickupTag("Easy to carry", "All item weights are known and the bundle is estimated at 5 kg or less.") : ""}
           </div>` : ""}
           ${showEstimate && route.weight_grams ? `<span class="entry-note">About ${kilograms.format(route.weight_grams / 1000)} kg</span>` : ""}
           ${showEstimate && index === 0 && open.length > 1 && pickup.status === "open" && unitCount(pickup) === largest
-            ? '<br><span class="badge claimed">Most items</span>' : ""}
+            ? `<div class="pickup-tags">${pickupTag("Most items", "This bundle has the highest item count among available pickups.", "claimed")}</div>` : ""}
           ${!showEstimate && pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
         ${showEstimate ? `<td role="cell" data-label="Estimated time">${renderRouteTime(route, index === 0 && known.length > 1, route.approach === closest)}</td>` : ""}
         <td role="cell" data-label="Status" class="${confirmedPickup === pickup.id ? "confirmed-cell" : ""}"><span class="badge ${escapeHtml(pickup.status)}">${escapeHtml(statusNames[pickup.status])}</span></td>
@@ -220,11 +220,16 @@ function renderPickups(pickups) {
   </table></div>`;
 }
 
+function pickupTag(label, explanation, style = "open") {
+  return `<button type="button" class="badge badge-help ${style}" data-badge-help="${escapeHtml(explanation)}"
+    aria-label="${escapeHtml(label + ": " + explanation)}">${label}</button>`;
+}
+
 function renderRouteTime(route, fastest, closest) {
   if (route.total) {
     return `<strong>${route.total} min total</strong><span class="entry-note">${route.approach} min to pickup, ${route.minutes} min onward with handling</span>
-      <div class="pickup-tags">${fastest ? '<span class="badge open">Fastest for you</span>' : ""}
-        ${closest ? '<span class="badge open">Closest pickup</span>' : ""}</div>`;
+      <div class="pickup-tags">${fastest ? pickupTag("Fastest for you", "Shortest estimated total time from your starting area, including both travel legs and handling.") : ""}
+        ${closest ? pickupTag("Closest pickup", "Shortest estimated trip from your starting area to the collection point.") : ""}</div>`;
   }
   return route.minutes ? `<strong>${route.minutes} min</strong><span class="entry-note">From collection point, incl. handling</span>`
     : '<span class="entry-note">Not estimated</span>';
