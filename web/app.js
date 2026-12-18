@@ -13,9 +13,24 @@ const submitEditor = document.querySelector("#submit-editor");
 const apiBase = (window.BLANKET_RUN_API_BASE || "").replace(/\/$/, "");
 const volunteers = ["Asha", "Kabir"];
 const kilograms = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
-let view = "coordinator";
-let volunteer = volunteers[0];
-let startingArea = "Saket";
+function viewFromUrl() {
+  const requested = new URLSearchParams(window.location.search).get("view");
+  return ["volunteer", "my-pickups"].includes(requested) ? requested : "coordinator";
+}
+
+function setView(next) {
+  if (view === next) return;
+  view = next;
+  const url = new URL(window.location.href);
+  if (view === "coordinator") url.searchParams.delete("view");
+  else url.searchParams.set("view", view);
+  window.history.pushState(null, "", url);
+}
+
+let view = viewFromUrl();
+const savedVolunteer = sessionStorage.getItem("blanket-run-volunteer");
+let volunteer = volunteers.includes(savedVolunteer) ? savedVolunteer : volunteers[0];
+let startingArea = sessionStorage.getItem("blanket-run-starting-area") || "Saket";
 let state;
 let pending = false;
 let saveEditor;
@@ -62,7 +77,11 @@ async function api(path, body) {
   };
   const response = await fetch(apiBase + "/api" + path, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `The request failed (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(data.error || `The request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   if (path !== "/plans/preview" &&
       (!Array.isArray(data.pickups) || !Array.isArray(data.stock) || !Array.isArray(data.requests))) {
     throw new Error("The server returned an unexpected response.");
@@ -88,19 +107,36 @@ async function load() {
   }
 }
 
+async function refreshBoard(button) {
+  pending = true;
+  busyButton(button, true);
+  try {
+    await load();
+  } finally {
+    pending = false;
+    busyButton(button, false);
+    const refresh = dashboard.querySelector('[data-action="refresh"]');
+    (loadError.hidden ? refresh : document.querySelector("#retry"))?.focus({ preventScroll: true });
+  }
+}
+
 const statusNames = { open: "Open", claimed: "Claimed", delivered: "Delivered", cancelled: "Cancelled" };
 
 function render() {
-  for (const button of document.querySelectorAll("[data-view]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  for (const link of document.querySelectorAll(".switch [data-view]")) {
+    const active = link.dataset.view === (view === "my-pickups" ? "volunteer" : view);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
   const coordinator = view === "coordinator";
-  document.querySelector("#page-title").textContent = coordinator ? "Coordinator dashboard" : "Volunteer pickups";
+  const mine = view === "my-pickups";
+  document.querySelector("#page-title").textContent = coordinator ? "Coordinator dashboard" : mine ? "My pickups" : "Volunteer pickups";
   document.querySelector("#page-description").textContent = coordinator
     ? "Track donations, shelter requests and volunteer pickups."
-    : "Find a pickup, claim it, and confirm when it reaches the shelter.";
+    : mine ? "See where to collect each bundle and where to deliver it."
+      : "Compare available routes and claim a pickup that works for you.";
   if (!state) return;
-  dashboard.innerHTML = coordinator ? renderCoordinator() : renderVolunteer();
+  dashboard.innerHTML = coordinator ? renderCoordinator() : renderVolunteer(mine);
 }
 
 function renderCoordinator() {
@@ -151,10 +187,15 @@ function stat(label, value) {
   return `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`;
 }
 
-function renderVolunteer() {
-  const pickups = state.pickups.filter((pickup) => pickup.status === "open" ||
-    pickup.volunteer === volunteer && (pickup.status === "claimed" || pickup.status === "delivered"));
+function renderVolunteer(mine) {
+  const available = state.pickups.filter(({ status }) => status === "open");
+  const claimed = state.pickups.filter((pickup) => pickup.volunteer === volunteer && pickup.status === "claimed");
+  const delivered = state.pickups.filter((pickup) => pickup.volunteer === volunteer && pickup.status === "delivered").reverse();
   return `
+    <nav class="volunteer-nav" aria-label="Volunteer pages">
+      <a href="?view=volunteer" data-view="volunteer" ${mine ? "" : 'aria-current="page"'}>Find pickups <span>${available.length}</span></a>
+      <a href="?view=my-pickups" data-view="my-pickups" ${mine ? 'aria-current="page"' : ""}>My pickups <span>${claimed.length}</span></a>
+    </nav>
     <div class="volunteer-bar">
       <label for="volunteer">Demo volunteer
       <select id="volunteer">${volunteers.map((name) => `<option ${name === volunteer ? "selected" : ""}>${name}</option>`).join("")}</select></label>
@@ -162,26 +203,59 @@ function renderVolunteer() {
       <select id="starting-area">${(state.startingAreas || []).map(({ name }) => `<option ${name === startingArea ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select></label>
       <small>Sample travel times</small>
     </div>
+    ${mine ? renderMyPickups(claimed, delivered) : `
     <section class="panel pickup-panel">
-      <header class="panel-head"><div><h2>Available and assigned pickups</h2><p>Compare routes from your starting area. Routes for the same bundle share one claim.</p></div><button class="secondary" data-action="refresh">Refresh</button></header>
-      ${renderPickups(pickups)}
-    </section>`;
+      <header class="panel-head"><div><h2>Available pickups</h2><p>Routes for the same bundle share one claim.</p></div><button class="secondary" data-action="refresh">Refresh</button></header>
+      ${renderPickups(available)}
+    </section>`}`;
+}
+
+function renderMyPickups(claimed, delivered) {
+  return `
+    <section class="panel pickup-panel">
+      <header class="panel-head"><div><h2>In progress</h2><p>Collect the bundle, then take it to the shelter.</p></div>
+        <button class="secondary" data-action="refresh">Refresh</button></header>
+      ${claimed.length ? claimed.map(renderItinerary).join("") : `
+        <div class="empty volunteer-empty"><p>You have no pickups in progress.</p>
+          <a class="text-action" href="?view=volunteer" data-view="volunteer">Find an available pickup</a></div>`}
+    </section>
+    ${delivered.length ? `<details class="panel pickup-history">
+      <summary>Delivered pickups (${delivered.length})</summary>
+      ${delivered.map((pickup) => `<div class="entry"><div><strong>${escapeHtml(pickup.shelter)}</strong>
+        <span class="entry-note">Collected from ${escapeHtml(pickup.location)}</span>
+        <span class="entry-note">${(pickup.items || [pickup]).map(bundleLine).join(", ")}</span></div>
+        <span class="badge delivered">Delivered</span></div>`).join("")}
+    </details>` : ""}`;
+}
+
+function renderItinerary(pickup) {
+  const route = timeFromStartingArea(pickup);
+  const estimate = route.total ? `${route.total} min from ${escapeHtml(startingArea)}`
+    : pickup.minutes ? `${pickup.minutes} min from the collection point, including handling` : "Time estimate unavailable";
+  return `<article class="itinerary ${confirmedPickup === pickup.id ? "confirmed-cell" : ""}">
+    <div class="itinerary-summary"><strong>${estimate}</strong>
+      ${pickup.needed_today ? pickupTag("Needed today", "At least one item in this bundle is due today, Delhi time.", "urgent") : ""}</div>
+    <dl class="itinerary-stops">
+      <div><dt>Collect at</dt><dd>${escapeHtml(pickup.location)}</dd></div>
+      <div><dt>Deliver to</dt><dd>${escapeHtml(pickup.shelter)}</dd></div>
+    </dl>
+    <ul class="itinerary-bundle" aria-label="Items to carry">${(pickup.items || [pickup]).map((line) => `<li>${bundleLine(line)}</li>`).join("")}</ul>
+    <div class="actions">${pickupActions(pickup, pickup.location)}</div>
+  </article>`;
 }
 
 function volunteerRoutes(pickup) {
-  const area = (state.startingAreas || []).find(({ name }) => name === startingArea);
-  const routes = [{ location: pickup.location, minutes: pickup.minutes,
+  return [{ location: pickup.location, minutes: pickup.minutes,
     weight_grams: pickup.weight_grams, easy_to_carry: pickup.easy_to_carry },
-    ...(pickup.routeOptions || []).map((route) => ({ ...route }))];
-  for (const route of routes) {
-    const approach = area?.times[route.location];
-    if (Number.isInteger(approach) && route.minutes) {
-      route.approach = approach;
-      route.total = route.minutes + approach;
-    }
-  }
-  return routes.sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity) ||
-    (a.minutes ?? Infinity) - (b.minutes ?? Infinity)).slice(0, 3);
+    ...(pickup.routeOptions || [])].map(timeFromStartingArea)
+    .sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity) ||
+      (a.minutes ?? Infinity) - (b.minutes ?? Infinity)).slice(0, 3);
+}
+
+function timeFromStartingArea(route) {
+  const area = (state.startingAreas || []).find(({ name }) => name === startingArea);
+  const approach = area?.times[route.location];
+  return Number.isInteger(approach) && route.minutes ? { ...route, approach, total: route.minutes + approach } : route;
 }
 
 function renderPickups(pickups) {
@@ -208,7 +282,7 @@ function renderPickups(pickups) {
             ${route.easy_to_carry ? pickupTag("Easy to carry", "All item weights are known and the bundle is estimated at 5 kg or less.") : ""}
           </div>` : ""}
           ${showEstimate && route.weight_grams ? `<span class="entry-note">About ${kilograms.format(route.weight_grams / 1000)} kg</span>` : ""}
-          ${showEstimate && index === 0 && open.length > 1 && pickup.status === "open" && unitCount(pickup) === largest
+          ${showEstimate && open.length > 1 && pickup.status === "open" && unitCount(pickup) === largest
             ? `<div class="pickup-tags">${pickupTag("Most items", "This bundle has the highest item count among available pickups.", "claimed")}</div>` : ""}
           ${!showEstimate && pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
         ${showEstimate ? `<td role="cell" data-label="Estimated time">${renderRouteTime(route, index === 0 && known.length > 1, route.approach === closest)}</td>` : ""}
@@ -260,7 +334,7 @@ function pickupActions(pickup, location) {
   if (view === "volunteer" && pickup.status === "open") {
     return `<button class="primary ice-button" data-action="claim" data-id="${id}" data-location="${escapeHtml(location)}">${actionLabel("Claim")}</button>`;
   }
-  if (view === "volunteer" && pickup.status === "claimed" && pickup.volunteer === volunteer) {
+  if (view === "my-pickups" && pickup.status === "claimed" && pickup.volunteer === volunteer) {
     return `${availableExtras(pickup).length ? `<button class="secondary" data-action="extras" data-id="${id}">Take extra items?</button>` : ""}
       <button class="primary ice-button" data-action="deliver" data-id="${id}">${actionLabel("Confirm delivery", "✓")}</button>`;
   }
@@ -290,7 +364,7 @@ function openEditor(title, markup, label, save) {
   submitEditor.hidden = false;
   submitEditor.innerHTML = actionLabel(label);
   saveEditor = save;
-  editor.showModal();
+  if (!editor.open) editor.showModal();
   if (editorOrigin) {
     const bounds = editor.getBoundingClientRect();
     const x = editorOrigin.left + editorOrigin.width / 2 - bounds.left;
@@ -334,7 +408,7 @@ function createRequest() {
   });
 }
 
-function planner(preselected = "") {
+function planner(preselected = "", previousTimes = []) {
   const openRequests = state.requests.filter((request) => request.needed > request.delivered + request.reserved);
   const shelters = [...new Set(openRequests.map(({ shelter }) => shelter))];
   if (!shelters.length) {
@@ -360,10 +434,12 @@ function planner(preselected = "") {
     locations = [...new Set(state.stock.filter((stock) => stock.available > 0 && items.has(stock.item.toLowerCase()))
       .map(({ location }) => location))];
     const sample = state.schedulerDemo?.shelter === shelter ? state.schedulerDemo.times : [];
+    const savedTimes = shelter === preselected ? previousTimes : [];
     fields.querySelector("#travel-times").innerHTML = shelter ?
       `<p>Enter one-way travel time to this shelter. Each trip also includes 8 minutes for handling.</p>
       ${locations.map((location, index) => field(`${escapeHtml(location)} travel minutes`, `travel-${index}`, "number",
-        sample.find((entry) => entry.location === location)?.minutes ?? "")).join("") ||
+        savedTimes.find((entry) => entry.location === location)?.minutes ??
+          sample.find((entry) => entry.location === location)?.minutes ?? "")).join("") ||
         "<p>There is no available stock for these items.</p>"}` : "";
   };
   shelterField.addEventListener("change", showTimes);
@@ -384,11 +460,31 @@ async function renderPlan(criteria) {
     ${plan.trips.map((trip) => `<div class="entry"><div><strong>${escapeHtml(trip.location)}</strong>
       <span class="entry-note">${trip.lines.map(bundleLine).join(", ")}</span></div><span>${trip.minutes} min</span></div>`).join("")}
     ${plan.shortages.length ? `<p><strong class="urgent-word">Still needed</strong>: ${plan.shortages.map(bundleLine).join(", ")}</p>` : ""}
-    ${!plan.trips.length ? "<p>No matching stock can be scheduled.</p>" : ""}`;
+    ${!plan.trips.length ? "<p>No matching stock can be scheduled.</p>" : ""}
+    <button class="secondary" id="edit-plan-times" type="button">Edit travel times</button>`;
+  fields.querySelector("#edit-plan-times").addEventListener("click", () => planner(criteria.shelter, criteria.times));
   submitEditor.hidden = !plan.trips.length;
   submitEditor.innerHTML = actionLabel("Schedule plan", "✓");
-  saveEditor = () => change("/plans/confirm", { ...criteria, token: plan.token },
-    `${plan.trips.length === 1 ? "One bundled pickup" : `${plan.trips.length} pickups`} scheduled.`);
+  saveEditor = async () => {
+    try {
+      await change("/plans/confirm", { ...criteria, token: plan.token },
+        `${plan.trips.length === 1 ? "One bundled pickup" : `${plan.trips.length} pickups`} scheduled.`);
+    } catch (error) {
+      if (error.status === 409) {
+        await load();
+        if (state.requests.some((request) => request.shelter === criteria.shelter &&
+          request.needed > request.reserved + request.delivered)) {
+          planner(criteria.shelter, criteria.times);
+        } else {
+          editor.close();
+          showFeedback(error.message, true);
+          feedback.focus();
+          return false;
+        }
+      }
+      throw error;
+    }
+  };
   if (!reducedMotion.matches && window.innerWidth > 680) {
     const after = fields.offsetHeight;
     fields.animate([{ height: `${before}px`, overflow: "clip" }, { height: `${after}px`, overflow: "clip" }],
@@ -476,8 +572,9 @@ function editPickup(action, id) {
   }
 }
 
-async function change(path, body, message, pickupId) {
+async function change(path, body, message, pickupId, nextView) {
   state = await api(path, body);
+  if (nextView && view === "volunteer") setView(nextView);
   confirmedPickup = pickupId;
   render();
   confirmedPickup = undefined;
@@ -491,7 +588,8 @@ async function volunteerAction(button) {
   const name = volunteer;
   try {
     await change(`/pickups/${encodeURIComponent(id)}/${action}`, { volunteer: name, ...(location ? { location } : {}) },
-      action === "claim" ? `Pickup claimed by ${name}.` : "Delivery confirmed.", id);
+      action === "claim" ? `Pickup claimed by ${name}.` : "Delivery confirmed.", id,
+      action === "claim" ? "my-pickups" : undefined);
     feedback.focus({ preventScroll: true });
   } catch (error) {
     await load();
@@ -503,23 +601,38 @@ async function volunteerAction(button) {
   }
 }
 
-for (const button of document.querySelectorAll("[data-view]")) {
-  button.addEventListener("click", () => {
-    view = button.dataset.view;
-    showFeedback();
-    render();
-  });
-}
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-view]");
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (pending || link.dataset.view === view) return;
+  setView(link.dataset.view);
+  showFeedback();
+  render();
+  document.querySelector("#page-title").focus();
+});
+
+window.addEventListener("popstate", () => {
+  view = viewFromUrl();
+  showFeedback();
+  render();
+});
 
 dashboard.addEventListener("change", (event) => {
   if (event.target.id === "volunteer") {
+    if (pending) {
+      event.target.value = volunteer;
+      return;
+    }
     volunteer = event.target.value;
+    sessionStorage.setItem("blanket-run-volunteer", volunteer);
     showFeedback();
     render();
     document.querySelector("#volunteer").focus();
   }
   if (event.target.id === "starting-area") {
     startingArea = event.target.value;
+    sessionStorage.setItem("blanket-run-starting-area", startingArea);
     render();
     document.querySelector("#starting-area").focus();
   }
@@ -536,7 +649,7 @@ dashboard.addEventListener("click", (event) => {
     schedule: schedulePickup,
     planner: planner,
     "scheduler-demo": schedulerDemo,
-    refresh: load,
+    refresh: () => refreshBoard(button),
     revise: () => editPickup(action, id),
     cancel: () => editPickup(action, id),
     extras: () => offerExtras(id),
@@ -576,5 +689,6 @@ for (const button of editor.querySelectorAll("button[type=button]")) {
   });
 }
 
-document.querySelector("#retry").addEventListener("click", load);
+document.querySelector("#retry").addEventListener("click", (event) => refreshBoard(event.currentTarget));
+render();
 load();

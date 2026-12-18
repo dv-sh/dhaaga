@@ -21,8 +21,9 @@ Open http://127.0.0.1:3000. The default SQLite database is in `.local/`. For a f
 1. Click **Try sample plan**, then **Preview plan**. The sample shelter needs 5 jackets, 7 pairs of socks and 4 caps.
 2. The coordinator's suggested plan uses Lajpat Nagar Collection Depot for one 20-minute trip. Nearest-first uses two trips totalling 27 minutes.
 3. Click **Schedule plan**, switch to **Volunteer**, and compare the routes for Nizamuddin Winter Shelter. Change **Starting area** from Saket to Lajpat Nagar. The fastest route changes with the starting area. The place names are in Delhi and the locations, stock, and travel estimates are illustrative.
-4. Claim one option. Other routes for the same bundle disappear. When the volunteer chooses a different collection point, the reservation moves there in the same database update as the claim.
-5. To try an add-on, add a request for scarves at Nizamuddin Winter Shelter and add scarves to the claimed pickup's collection point. Return to the volunteer view and click **Take extra items?**.
+4. Claim one option. The app opens **My pickups**, where you can see the selected collection point, the shelter, and what to carry. Other routes for the same bundle disappear from **Find pickups**. When the volunteer chooses a different collection point, the reservation moves there in the same database update as the claim.
+5. Confirm delivery in **My pickups**. The completed pickup moves to **Delivered pickups** on that page.
+6. To try an add-on before delivery, add a request for scarves at Nizamuddin Winter Shelter and add scarves to the claimed pickup's collection point. Return to **My pickups** and click **Take extra items?**.
 
 The volunteer board marks the shortest approach as **Closest pickup**, even if a different option is **Fastest for you** overall. The sample bundle also shows **Needed today**, **Completes the request**, and **Easy to carry**. The last badge requires a known estimated weight of 5 kg or less.
 
