@@ -43,9 +43,10 @@ test('only one claim wins and stock stays consistent through revision and delive
       result = await first('/api/requests', { shelter: 'Test shelter', item: 'Blankets', needed: 20 });
       assert.equal(result.status, 200);
       const request = result.data.requests.find(({ shelter }) => shelter === 'Test shelter');
-      result = await first('/api/pickups', { stock_id: stock.id, request_id: request.id, quantity: 20 });
+      result = await first('/api/pickups', { stock_id: stock.id, request_id: request.id, quantity: 20, travel_minutes: 11 });
       assert.equal(result.status, 200);
       const pickup = result.data.pickups.find(({ stock_id }) => stock_id === stock.id);
+      assert.equal(pickup.minutes, 19);
       const route = '/api/pickups/' + pickup.id;
 
       const volunteers = ['Asha', 'Kabir'];

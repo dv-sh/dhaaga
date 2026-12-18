@@ -14,6 +14,7 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 - The demo has no authentication. The coordinator view and chosen volunteer name are UI controls, and the backend trusts the supplied demo identity. Use fictional stock, shelters and people. Real-world use would need authenticated roles and server-side identity checks.
 - The coordinator can submit multiple item lines and preview an optimized plan. The scheduler prioritizes total units covered, then lowest estimated volunteer time, then fewer trips. It compares up to 12 matching points, assumes one collection point per trip, and charges eight minutes of handling plus manually entered one-way travel time. Travel times in the demo are fixtures.
 - A confirmed plan creates one bundled pickup per collection point. Bundle cancellation releases all reservations, and delivery credits each item line. Single-item pickups from earlier versions still work. To revise a scheduled bundle, cancel and replan. A volunteer can accept extra stock from the same point for the same shelter before confirming delivery.
+- The volunteer board shows pickup-to-shelter travel plus handling in its Estimated time column. A coordinator can enter travel minutes when manually scheduling. Old pickups without an estimate display “Not estimated”. The prototype does not use the volunteer's location or offer compensation.
 
 ## Run and verify
 

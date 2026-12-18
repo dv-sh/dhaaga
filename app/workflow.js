@@ -1,5 +1,5 @@
 const { createHash, randomUUID } = require("node:crypto");
-const { getSites, optimize, outstanding, MAX_POINTS } = require("./scheduler");
+const { getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES } = require("./scheduler");
 
 const MAX_LABEL_LENGTH = 100;
 const MAX_QUANTITY = 100_000;
@@ -151,6 +151,10 @@ function reserve(stock, request, difference, needed = request.needed) {
 
 function createPickup(state, body) {
   const quantity = positiveInteger(body, "quantity");
+  const travel = body.travel_minutes;
+  if (travel !== undefined && (!Number.isInteger(travel) || travel < 1 || travel > 1440)) {
+    throw new WorkflowError(400, "Enter a travel time from 1 to 1440 minutes.");
+  }
   const stock = findRecord(state.stock, requiredText(body, "stock_id"), "Stock entry");
   const request = findRecord(state.requests, requiredText(body, "request_id"), "Shelter request");
   if (stock.item.toLowerCase() !== request.item.toLowerCase()) {
@@ -167,6 +171,7 @@ function createPickup(state, body) {
     location: stock.location,
     shelter: request.shelter,
     item: stock.item,
+    ...(travel === undefined ? {} : { minutes: travel + HANDLING_MINUTES }),
   });
 }
 

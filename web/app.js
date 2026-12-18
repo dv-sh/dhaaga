@@ -130,20 +130,23 @@ function renderVolunteer() {
       <small>Choose a different volunteer to try a claim from a second tab.</small>
     </div>
     <section class="panel">
-      <header class="panel-head"><div><h2>Available and assigned pickups</h2></div><button class="secondary" data-action="refresh">Refresh</button></header>
+      <header class="panel-head"><div><h2>Available and assigned pickups</h2><p>Estimates include travel from the collection point to the shelter and handling time.</p></div><button class="secondary" data-action="refresh">Refresh</button></header>
       ${renderPickups(pickups)}
     </section>`;
 }
 
 function renderPickups(pickups) {
   if (!pickups.length) return '<p class="empty">No pickups to show.</p>';
+  const showEstimate = view === "volunteer";
   return `<div class="table-wrap"><table>
-    <thead><tr><th scope="col">Route</th><th scope="col">Bundle</th><th scope="col">Status</th><th scope="col">Volunteer</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col">Route</th><th scope="col">Bundle</th>${showEstimate ? '<th scope="col">Estimated time</th>' : ""}
+      <th scope="col">Status</th><th scope="col">Volunteer</th><th scope="col">Actions</th></tr></thead>
     <tbody>${pickups.map((pickup) => `
       <tr>
         <td class="route"><strong>${escapeHtml(pickup.location)}</strong><small>To ${escapeHtml(pickup.shelter)}</small></td>
         <td>${(pickup.items || [pickup]).map(bundleLine).join("<br>")}
-          ${pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
+          ${!showEstimate && pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
+        ${showEstimate ? `<td>${pickup.minutes ? `<strong>${pickup.minutes} min</strong>` : '<span class="entry-note">Not estimated</span>'}</td>` : ""}
         <td><span class="badge ${escapeHtml(pickup.status)}">${escapeHtml(statusNames[pickup.status])}</span></td>
         <td>${pickup.volunteer ? escapeHtml(pickup.volunteer) : "Unassigned"}</td>
         <td><div class="actions">${pickupActions(pickup)}</div></td>
@@ -325,8 +328,11 @@ function schedulePickup() {
     selectField("Collection stock", "stock_id", stock.map((record) => ({
       id: record.id, text: `${record.location} · ${record.available} ${record.item} available`
     }))) +
-    selectField("Shelter request", "request_id", []) + field("Quantity", "quantity", "number"), "Schedule pickup",
-    (values) => change("/pickups", { ...values, quantity: Number(values.quantity) }, "Pickup scheduled."));
+    selectField("Shelter request", "request_id", []) + field("Quantity", "quantity", "number") +
+    '<label class="field">Collection to shelter travel minutes (optional)<input name="travel_minutes" type="number" min="1" max="1440" step="1"></label>',
+    "Schedule pickup", ({ travel_minutes, ...values }) =>
+      change("/pickups", { ...values, quantity: Number(values.quantity),
+        ...(travel_minutes ? { travel_minutes: Number(travel_minutes) } : {}) }, "Pickup scheduled."));
   const stockSelect = editorForm.elements.stock_id;
   const requestSelect = editorForm.elements.request_id;
   const quantityInput = editorForm.elements.quantity;
