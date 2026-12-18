@@ -12,6 +12,7 @@ const apiBase = (window.BLANKET_RUN_API_BASE || "").replace(/\/$/, "");
 const volunteers = ["Asha", "Kabir"];
 let view = "coordinator";
 let volunteer = volunteers[0];
+let startingArea = "Saket";
 let state;
 let pending = false;
 let saveEditor;
@@ -127,31 +128,66 @@ function renderVolunteer() {
     <div class="volunteer-bar">
       <label for="volunteer">Demo volunteer</label>
       <select id="volunteer">${volunteers.map((name) => `<option ${name === volunteer ? "selected" : ""}>${name}</option>`).join("")}</select>
-      <small>Choose a different volunteer to try a claim from a second tab.</small>
+      <label for="starting-area">Starting area</label>
+      <select id="starting-area">${(state.startingAreas || []).map(({ name }) => `<option ${name === startingArea ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
+      <small>Delhi demo · sample travel times</small>
     </div>
     <section class="panel">
-      <header class="panel-head"><div><h2>Available and assigned pickups</h2><p>Estimates include travel from the collection point to the shelter and handling time.</p></div><button class="secondary" data-action="refresh">Refresh</button></header>
+      <header class="panel-head"><div><h2>Available and assigned pickups</h2><p>Compare routes from your starting area. Routes for the same bundle share one claim.</p></div><button class="secondary" data-action="refresh">Refresh</button></header>
       ${renderPickups(pickups)}
     </section>`;
+}
+
+function volunteerRoutes(pickup) {
+  const area = (state.startingAreas || []).find(({ name }) => name === startingArea);
+  const routes = [{ location: pickup.location, minutes: pickup.minutes },
+    ...(pickup.routeOptions || []).map((route) => ({ ...route }))];
+  for (const route of routes) {
+    const approach = area?.times[route.location];
+    if (Number.isInteger(approach) && route.minutes) {
+      route.approach = approach;
+      route.total = route.minutes + approach;
+    }
+  }
+  return routes.sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity) ||
+    (a.minutes ?? Infinity) - (b.minutes ?? Infinity)).slice(0, 3);
 }
 
 function renderPickups(pickups) {
   if (!pickups.length) return '<p class="empty">No pickups to show.</p>';
   const showEstimate = view === "volunteer";
+  const unitCount = (pickup) => (pickup.items || [pickup]).reduce((sum, line) => sum + line.quantity, 0);
+  const open = pickups.filter(({ status }) => status === "open");
+  const largest = open.reduce((max, pickup) => Math.max(max, unitCount(pickup)), 0);
   return `<div class="table-wrap"><table>
     <thead><tr><th scope="col">Route</th><th scope="col">Bundle</th>${showEstimate ? '<th scope="col">Estimated time</th>' : ""}
       <th scope="col">Status</th><th scope="col">Volunteer</th><th scope="col">Actions</th></tr></thead>
-    <tbody>${pickups.map((pickup) => `
+    ${pickups.map((pickup) => {
+      const routes = showEstimate ? volunteerRoutes(pickup) : [pickup];
+      return `<tbody>${routes.map((route, index) => `
       <tr>
-        <td class="route"><strong>${escapeHtml(pickup.location)}</strong><small>To ${escapeHtml(pickup.shelter)}</small></td>
+        <td class="route"><strong>${escapeHtml(route.location)}</strong><small>To ${escapeHtml(pickup.shelter)}</small>
+          ${routes.length > 1 ? `<span class="entry-note">Option ${index + 1} of ${routes.length} for this bundle</span>` : ""}</td>
         <td>${(pickup.items || [pickup]).map(bundleLine).join("<br>")}
+          ${showEstimate && index === 0 && open.length > 1 && pickup.status === "open" && unitCount(pickup) === largest
+            ? '<br><span class="badge claimed">Most items</span>' : ""}
           ${!showEstimate && pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
-        ${showEstimate ? `<td>${pickup.minutes ? `<strong>${pickup.minutes} min</strong>` : '<span class="entry-note">Not estimated</span>'}</td>` : ""}
+        ${showEstimate ? `<td>${renderRouteTime(route, index === 0 && routes.filter((entry) => entry.total).length > 1)}</td>` : ""}
         <td><span class="badge ${escapeHtml(pickup.status)}">${escapeHtml(statusNames[pickup.status])}</span></td>
         <td>${pickup.volunteer ? escapeHtml(pickup.volunteer) : "Unassigned"}</td>
-        <td><div class="actions">${pickupActions(pickup)}</div></td>
-      </tr>`).join("")}</tbody>
+        <td><div class="actions">${pickupActions(pickup, route.location)}</div></td>
+      </tr>`).join("")}</tbody>`;
+    }).join("")}
   </table></div>`;
+}
+
+function renderRouteTime(route, fastest) {
+  if (route.total) {
+    return `<strong>${route.total} min total</strong><span class="entry-note">${route.approach} min to pickup · ${route.minutes} min onward + handling</span>
+      ${fastest ? '<span class="badge open">Fastest for you</span>' : ""}`;
+  }
+  return route.minutes ? `<strong>${route.minutes} min</strong><span class="entry-note">From collection point, incl. handling</span>`
+    : '<span class="entry-note">Not estimated</span>';
 }
 
 function bundleLine({ item, quantity }) {
@@ -170,14 +206,14 @@ function availableExtras(pickup) {
     })));
 }
 
-function pickupActions(pickup) {
+function pickupActions(pickup, location) {
   const id = escapeHtml(pickup.id);
   if (view === "coordinator" && ["open", "claimed"].includes(pickup.status)) {
     return `${pickup.items ? "" : `<button class="secondary" data-action="revise" data-id="${id}">Revise</button>`}
       <button class="danger" data-action="cancel" data-id="${id}">Cancel</button>`;
   }
   if (view === "volunteer" && pickup.status === "open") {
-    return `<button class="primary" data-action="claim" data-id="${id}">Claim</button>`;
+    return `<button class="primary" data-action="claim" data-id="${id}" data-location="${escapeHtml(location)}">Claim</button>`;
   }
   if (view === "volunteer" && pickup.status === "claimed" && pickup.volunteer === volunteer) {
     return `${availableExtras(pickup).length ? `<button class="secondary" data-action="extras" data-id="${id}">Take extra items?</button>` : ""}
@@ -379,12 +415,12 @@ async function change(path, body, message) {
 }
 
 async function volunteerAction(button) {
-  const { action, id } = button.dataset;
+  const { action, id, location } = button.dataset;
   pending = true;
   button.disabled = true;
   const name = volunteer;
   try {
-    await change(`/pickups/${encodeURIComponent(id)}/${action}`, { volunteer: name },
+    await change(`/pickups/${encodeURIComponent(id)}/${action}`, { volunteer: name, ...(location ? { location } : {}) },
       action === "claim" ? `Pickup claimed by ${name}.` : "Delivery confirmed.");
   } catch (error) {
     await load();
@@ -409,6 +445,11 @@ dashboard.addEventListener("change", (event) => {
     showFeedback();
     render();
     document.querySelector("#volunteer").focus();
+  }
+  if (event.target.id === "starting-area") {
+    startingArea = event.target.value;
+    render();
+    document.querySelector("#starting-area").focus();
   }
 });
 

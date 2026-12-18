@@ -1,5 +1,6 @@
 const { createHash, randomUUID } = require("node:crypto");
 const { getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES } = require("./scheduler");
+const { locations: delhi, startingAreas } = require("./delhi-demo");
 
 const MAX_LABEL_LENGTH = 100;
 const MAX_QUANTITY = 100_000;
@@ -116,22 +117,32 @@ function confirmPlan(state, body) {
       volunteer: null,
       items: trip.lines,
       minutes: trip.minutes,
+      routeTimes: [...new Map(body.times.filter((entry) =>
+        typeof entry?.location === "string" && Number.isInteger(entry.minutes) &&
+        entry.minutes >= 1 && entry.minutes <= 1440 &&
+        state.stock.some((stock) => stock.location === entry.location))
+        .map(({ location, minutes }) => [location, minutes]))]
+        .map(([location, minutes]) => ({ location, minutes })),
     });
   }
 }
 
 function loadSchedulerDemo(state) {
   if (state.schedulerDemo) throw new WorkflowError(409, "The scheduler demo is already loaded.");
-  const shelter = "Winter House Shelter";
+  const shelter = "Nizamuddin Winter Shelter";
   const items = [{ item: "Jackets", needed: 5 }, { item: "Pairs of socks", needed: 7 }, { item: "Caps", needed: 4 }];
   addRequest(state, { shelter, items });
-  const locations = [{ location: "West Gate Desk", minutes: 5 }, { location: "Sports Hall Desk", minutes: 6 },
-    { location: "Community Depot", minutes: 12 }];
+  const locations = [{ location: delhi.west, minutes: 5 }, { location: delhi.sports, minutes: 6 },
+    { location: delhi.depot, minutes: 12 }, { location: delhi.saket, minutes: 16 },
+    { location: delhi.crPark, minutes: 17 }];
   for (const [index, item] of items.entries()) {
     addStock(state, { ...item, location: locations[index === 0 ? 0 : 1].location, total: item.needed });
-    addStock(state, { ...item, location: locations[2].location, total: item.needed });
+    for (const { location } of locations.slice(2)) {
+      addStock(state, { ...item, location, total: item.needed });
+    }
   }
-  state.schedulerDemo = { shelter, times: [...locations, { location: "Library Drop-off", minutes: 30 }] };
+  state.schedulerDemo = { shelter, times: [...locations, { location: delhi.library, minutes: 30 },
+    { location: "Library Drop-off", minutes: 30 }] };
 }
 
 function reserve(stock, request, difference, needed = request.needed) {
@@ -175,13 +186,56 @@ function createPickup(state, body) {
   });
 }
 
-function claim(pickup, body) {
+function alternativeLines(state, pickup, location) {
+  const available = new Map(state.stock.filter((stock) => stock.location === location && stock.available > 0)
+    .map((stock) => [stock.id, stock.available]));
+  const lines = [];
+  for (const line of pickup.items) {
+    let remaining = line.quantity;
+    for (const stock of state.stock) {
+      if (!available.has(stock.id) || stock.item.toLowerCase() !== line.item.toLowerCase()) continue;
+      const quantity = Math.min(remaining, available.get(stock.id));
+      if (quantity <= 0) continue;
+      lines.push({ ...line, stock_id: stock.id, quantity });
+      available.set(stock.id, available.get(stock.id) - quantity);
+      remaining -= quantity;
+      if (!remaining) break;
+    }
+    if (remaining) return null;
+  }
+  return lines;
+}
+
+function routeOptions(state, pickup) {
+  if (pickup.status !== "open" || !pickup.items || !pickup.routeTimes) return [];
+  return pickup.routeTimes.filter(({ location }) => location !== pickup.location && alternativeLines(state, pickup, location))
+    .map(({ location, minutes }) => ({ location, minutes: minutes + HANDLING_MINUTES }));
+}
+
+function presentState(state) {
+  return { ...state, startingAreas, pickups: state.pickups.map((pickup) => ({
+    ...pickup, routeOptions: routeOptions(state, pickup),
+  })) };
+}
+
+function claim(state, pickup, body) {
   const volunteer = requiredText(body, "volunteer");
   if (pickup.status === "claimed") {
     throw new WorkflowError(409, "This pickup has already been claimed.");
   }
   if (pickup.status !== "open") {
     throw new WorkflowError(409, "This pickup is no longer open.");
+  }
+  if (Object.hasOwn(body, "location") && body.location !== pickup.location) {
+    const location = requiredText(body, "location");
+    const route = pickup.routeTimes?.find((entry) => entry.location === location);
+    const lines = route && alternativeLines(state, pickup, location);
+    if (!lines) throw new WorkflowError(409, "This route can no longer cover the bundle. Refresh for current options.");
+    for (const line of pickup.items) state.stock.find(({ id }) => id === line.stock_id).available += line.quantity;
+    for (const line of lines) state.stock.find(({ id }) => id === line.stock_id).available -= line.quantity;
+    pickup.items = lines;
+    pickup.location = location;
+    pickup.minutes = route.minutes + HANDLING_MINUTES;
   }
   pickup.status = "claimed";
   pickup.volunteer = volunteer;
@@ -281,7 +335,7 @@ function applyAction(state, path, body) {
   const [, pickupId, action] = route;
   const pickup = findRecord(state.pickups, pickupId, "Pickup");
   if (action === "claim") {
-    claim(pickup, body);
+    claim(state, pickup, body);
     return;
   }
 
@@ -309,14 +363,14 @@ function seedState() {
     stock: [
       {
         id: "campus-blankets",
-        location: "Campus Collection Desk",
+        location: delhi.campus,
         item: "Blankets",
         total: 30,
         available: 30,
       },
       {
         id: "library-jackets",
-        location: "Library Drop-off",
+        location: delhi.library,
         item: "Jackets",
         total: 18,
         available: 18,
@@ -325,7 +379,7 @@ function seedState() {
     requests: [
       {
         id: "north-blankets",
-        shelter: "North Gate Shelter",
+        shelter: "Lodhi Colony Night Shelter",
         item: "Blankets",
         needed: 20,
         reserved: 0,
@@ -333,7 +387,7 @@ function seedState() {
       },
       {
         id: "community-jackets",
-        shelter: "Community Night Shelter",
+        shelter: "Kalkaji Night Shelter",
         item: "Jackets",
         needed: 12,
         reserved: 0,
@@ -342,9 +396,9 @@ function seedState() {
     ],
     pickups: [],
   };
-  createPickup(state, { stock_id: "campus-blankets", request_id: "north-blankets", quantity: 20 });
+  createPickup(state, { stock_id: "campus-blankets", request_id: "north-blankets", quantity: 20, travel_minutes: 14 });
   state.pickups[0].id = "blanket-pickup";
   return state;
 }
 
-module.exports = { WorkflowError, seedState, applyAction, previewPlan };
+module.exports = { WorkflowError, seedState, applyAction, previewPlan, presentState };

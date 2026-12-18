@@ -5,6 +5,7 @@ const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
+const { locations: delhi } = require('../app/delhi-demo');
 
 async function startServer(context, database) {
   const server = spawn(process.execPath, [join(__dirname, '..', 'server.js')], {
@@ -95,12 +96,12 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   assert.equal(plan.covered, 16);
   assert.deepEqual(plan.nearest, { trips: 2, minutes: 27 });
   assert.equal(plan.minutes, 20);
-  assert.equal(plan.trips[0].location, 'Community Depot');
+  assert.equal(plan.trips[0].location, delhi.depot);
   assert.deepEqual(plan.trips[0].lines.map(({ quantity }) => quantity), [5, 7, 4]);
   assert.deepEqual(plan.shortages, []);
   assert.equal((await api('/api/state')).data.pickups.length, demo.data.pickups.length);
 
-  const longerTimes = times.map((entry) => entry.location === 'Community Depot'
+  const longerTimes = times.map((entry) => [delhi.depot, delhi.saket, delhi.crPark].includes(entry.location)
     ? { ...entry, minutes: 30 } : entry);
   const alternative = await api('/api/plans/preview', { shelter, times: longerTimes });
   assert.equal(alternative.data.minutes, 27);
@@ -119,13 +120,23 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   assert.equal(scheduled.data.requests.find(({ id }) => id === scarves.id).reserved, 0);
 
   const route = '/api/pickups/' + bundle.id;
-  assert.equal((await api(route + '/claim', { volunteer: 'Asha' })).status, 200);
-  const received = await api('/api/stock', { location: 'Community Depot', item: 'Scarves', total: 2 });
+  assert.deepEqual(bundle.routeOptions.map(({ location }) => location), [delhi.saket, delhi.crPark]);
+  const choices = [delhi.saket, delhi.crPark];
+  const volunteers = ['Asha', 'Kabir'];
+  const claims = await Promise.all(choices.map((location, index) =>
+    api(route + '/claim', { location, volunteer: volunteers[index] })));
+  assert.deepEqual(claims.map(({ status }) => status).sort(), [200, 409]);
+  const winner = claims.findIndex(({ status }) => status === 200);
+  const claimed = claims[winner].data;
+  assert.equal(claimed.pickups.find(({ id }) => id === bundle.id).location, choices[winner]);
+  assert.ok(claimed.stock.filter(({ location }) => location === choices[winner]).every(({ available }) => available === 0));
+  assert.ok(claimed.stock.filter(({ location }) => location === delhi.depot).every(({ total, available }) => available === total));
+  const received = await api('/api/stock', { location: choices[winner], item: 'Scarves', total: 2 });
   const stock = received.data.stock.find(({ item }) => item === 'Scarves');
-  const payload = { volunteer: 'Asha', stock_id: stock.id, request_id: scarves.id, quantity: 2 };
+  const payload = { volunteer: volunteers[winner], stock_id: stock.id, request_id: scarves.id, quantity: 2 };
   const results = await Promise.all([api(route + '/add-item', payload), api(route + '/add-item', payload)]);
   assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
-  const delivered = await api(route + '/deliver', { volunteer: 'Asha' });
+  const delivered = await api(route + '/deliver', { volunteer: volunteers[winner] });
   assert.equal(delivered.status, 200);
   assert.deepEqual(delivered.data.requests.filter((request) => request.shelter === shelter)
     .map(({ delivered, reserved }) => [delivered, reserved]), [[5, 0], [7, 0], [4, 0], [2, 0]]);

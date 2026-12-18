@@ -14,15 +14,15 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 - The demo has no authentication. The coordinator view and chosen volunteer name are UI controls, and the backend trusts the supplied demo identity. Use fictional stock, shelters and people. Real-world use would need authenticated roles and server-side identity checks.
 - The coordinator can submit multiple item lines and preview an optimized plan. The scheduler prioritizes total units covered, then lowest estimated volunteer time, then fewer trips. It compares up to 12 matching points, assumes one collection point per trip, and charges eight minutes of handling plus manually entered one-way travel time. Travel times in the demo are fixtures.
 - A confirmed plan creates one bundled pickup per collection point. Bundle cancellation releases all reservations, and delivery credits each item line. Single-item pickups from earlier versions still work. To revise a scheduled bundle, cancel and replan. A volunteer can accept extra stock from the same point for the same shelter before confirming delivery.
-- The volunteer board shows pickup-to-shelter travel plus handling in its Estimated time column. A coordinator can enter travel minutes when manually scheduling. Old pickups without an estimate display “Not estimated”. The prototype does not use the volunteer's location or offer compensation.
+- The volunteer board shows up to three route choices for each scheduled bundle and estimates total time as starting area to pickup plus onward travel and handling. The volunteer manually selects a Delhi starting area. The browser uses fictional preloaded times and never requests GPS. It marks the fastest comparable route for a given bundle and the largest available bundle by unit count. A coordinator can enter travel minutes when manually scheduling. Older estimates or custom locations without starting-area data still show collection-to-shelter time when available. The prototype offers no compensation.
 
 ## Run and verify
 
 Use Node.js 24. From the repository root, run `node server.js` and open [the local app](http://127.0.0.1:3000). Run `node --test` for the local integration test. SQLite persists in `.local/` by default. For an isolated demo, start a separate process with `BLANKET_RUN_DB=:memory:` and a different `PORT`. See [README.md](README.md) for PowerShell and AWS deployment instructions.
 
-The seed has 30 blankets at the Campus Collection Desk, a 20-blanket request at North Gate Shelter, and an existing open pickup reserving those 20. Start two volunteer tabs before clicking **Claim**. One succeeds, the other sees the conflict and refreshes. Open **Revise** from the coordinator view and change both fields to 12. Verify 18 available, 12 reserved and zero delivered. Return to the winning volunteer's tab, refresh, and confirm delivery.
+The seed has 30 blankets at the IIT Delhi Collection Desk, a 20-blanket request at Lodhi Colony Night Shelter, and an existing open pickup reserving those 20. Start two volunteer tabs before clicking **Claim**. One succeeds, the other sees the conflict and refreshes. Open **Revise** from the coordinator view and change both fields to 12. Verify 18 available, 12 reserved and zero delivered. Return to the winning volunteer's tab, refresh, and confirm delivery.
 
-For the scheduler, click **Try sample plan → Preview plan**. The sample compares one bundled 20-minute trip against two nearest-first trips totalling 27 minutes. Raise Community Depot's travel estimate to 30 to see the two desks win. A preview is read-only. Confirmation recomputes the plan against current inventory and demand and checks that it matches the preview before creating the bundle.
+For the scheduler, click **Try sample plan → Preview plan**. The sample compares one bundled 20-minute trip against two nearest-first trips totalling 27 minutes. A preview is read-only. Confirmation recomputes the plan against current inventory and demand and checks that it matches the preview before creating the bundle. On the volunteer board, compare Saket and Lajpat Nagar as starting areas. The fastest option changes from Saket Collection Centre to Lajpat Nagar Collection Depot.
 
 ## Code map
 
@@ -33,6 +33,7 @@ For the scheduler, click **Try sample plan → Preview plan**. The sample compar
 | [app/api.js](app/api.js) | Dispatches API requests and turns workflow errors into HTTP responses. |
 | [app/workflow.js](app/workflow.js) | Owns seed data, validation, and stock, request, and pickup changes. Keep business rules here so both runtimes behave the same. |
 | [app/scheduler.js](app/scheduler.js) | Compares collection point subsets and scores trip plans, including uncovered demand and the nearest-first baseline. |
+| [app/delhi-demo.js](app/delhi-demo.js) | Delhi collection-point names and fictional starting-area travel estimates. |
 | [app/lambda.js](app/lambda.js) | API Gateway adapter and DynamoDB persistence. Conditional writes use a drive version and retry against fresh state when another request writes first. |
 | [template.yaml](template.yaml) | AWS SAM resources, Lambda permissions, CORS origin parameter, and API base URL output. |
 | [test/workflow.test.js](test/workflow.test.js) | Integration test over HTTP with two server processes sharing a temporary SQLite database. |
@@ -41,6 +42,7 @@ For the scheduler, click **Try sample plan → Preview plan**. The sample compar
 
 - Scheduling reserves stock immediately and increases reserved quantity for the shelter. Claiming assigns the volunteer and leaves inventory totals alone.
 - One open pickup can only be claimed once. The backend enforces this on committed database state. A stale browser can still show a **Claim** button and must handle HTTP 409.
+- Alternative collection points must cover the entire existing bundle. They share its pickup ID and do not reserve additional stock. The backend recalculates alternate stock at claim time. If available, it moves the reservation and claims the same pickup in one transaction while shelter quantities stay unchanged.
 - Revision can update the shelter's total need and pickup quantity together. A rejected revision must leave both records and stock intact. Other allocations and already delivered quantities still count against the total need.
 - Cancelling releases the reservation. Delivery reduces reserved quantity and increases delivered quantity. The assigned volunteer must confirm it.
 - SQLite and DynamoDB store the whole demo drive as one record. Keep the workflow action free of external side effects because the DynamoDB adapter can rerun it during a write conflict. A larger deployment would need a data model sized for multiple drives and growing history.

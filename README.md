@@ -19,15 +19,16 @@ Open http://127.0.0.1:3000. The default SQLite database is in `.local/`. For a f
 ### Automatic scheduling
 
 1. Click **Try sample plan**, then **Preview plan**. The sample shelter needs 5 jackets, 7 pairs of socks and 4 caps.
-2. The suggested plan uses Community Depot for one 20-minute trip. Nearest-first uses two trips totalling 27 minutes. Close the preview and try again with Community Depot at 30 travel minutes to see the two desks win.
-3. Click **Schedule plan** to reserve the items and post one bundle per collection point. Switch to **Volunteer** and claim the bundle.
-4. To try an add-on, add a request for scarves at Winter House Shelter and add scarves to the claimed pickup's collection point. Return to the volunteer view and click **Take extra items?**.
+2. The coordinator's suggested plan uses Lajpat Nagar Collection Depot for one 20-minute trip. Nearest-first uses two trips totalling 27 minutes.
+3. Click **Schedule plan**, switch to **Volunteer**, and compare the routes for Nizamuddin Winter Shelter. Change **Starting area** from Saket to Lajpat Nagar. The fastest route changes with the starting area. The place names are in Delhi and the locations, stock, and travel estimates are illustrative.
+4. Claim one option. Other routes for the same bundle disappear. When the volunteer chooses a different collection point, the reservation moves there in the same database update as the claim.
+5. To try an add-on, add a request for scarves at Nizamuddin Winter Shelter and add scarves to the claimed pickup's collection point. Return to the volunteer view and click **Take extra items?**.
 
 Use **Optimize pickups** for other shelter requests. Enter estimated one-way travel minutes from each matching collection point. The planner adds eight minutes of handling per trip, compares combinations of up to 12 collection points, and shows any shortage before it reserves stock. There is no maps API or live traffic input.
 
 ### Claim conflict and revision
 
-1. In the coordinator view, find the 20 blankets reserved for North Gate Shelter. The collection desk has 10 of its 30 blankets available.
+1. In the coordinator view, find the 20 blankets reserved for Lodhi Colony Night Shelter. The IIT Delhi collection desk has 10 of its 30 blankets available.
 2. Open the volunteer view in two tabs. Select Asha in one and Kabir in the other before claiming the same pickup from both. One claim succeeds and the other tab reports that it was already claimed.
 3. In the coordinator view, click **Revise** and set the shelter total and pickup quantity to 12. The desk now has 18 available, and the shelter still shows zero delivered.
 4. In the successful volunteer's tab, refresh and mark the pickup delivered. The shelter now shows 12 delivered and zero reserved.

@@ -1,9 +1,9 @@
-const { WorkflowError, applyAction, previewPlan } = require('./workflow');
+const { WorkflowError, applyAction, previewPlan, presentState } = require('./workflow');
 
 async function handleRequest({ method, path, body, store }) {
   try {
     if (method === 'GET' && path === '/api/state') {
-      return { status: 200, body: await store.read() };
+      return { status: 200, body: presentState(await store.read()) };
     }
 
     if (method === 'POST' && path.startsWith('/api/')) {
@@ -15,7 +15,7 @@ async function handleRequest({ method, path, body, store }) {
         return { status: 200, body: await previewPlan(await store.read(), input) };
       }
       const state = await store.update((current) => applyAction(current, path, input));
-      return { status: 200, body: state };
+      return { status: 200, body: presentState(state) };
     }
 
     return { status: 404, body: { error: 'This endpoint does not exist.' } };
