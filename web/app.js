@@ -10,6 +10,7 @@ const editorError = document.querySelector("#editor-error");
 const submitEditor = document.querySelector("#submit-editor");
 const apiBase = (window.BLANKET_RUN_API_BASE || "").replace(/\/$/, "");
 const volunteers = ["Asha", "Kabir"];
+const kilograms = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
 let view = "coordinator";
 let volunteer = volunteers[0];
 let startingArea = "Saket";
@@ -110,7 +111,8 @@ function renderCoordinator() {
         <header class="panel-head"><h2>Shelter requests</h2><button class="secondary" data-action="request">Add request</button></header>
         ${state.requests.map((request) => `
           <div class="entry">
-            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(request.item)} · ${request.reserved} reserved</span></div>
+            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(request.item)} · ${request.reserved} reserved</span>
+              ${request.due_date ? `<span class="entry-note">Due ${escapeHtml(request.due_date)}</span>` : ""}</div>
             <div class="number"><strong>${request.delivered} of ${request.needed}</strong><span class="metric-label">delivered</span></div>
           </div>`).join("") || '<p class="empty">No open shelter requests yet.</p>'}
       </section>
@@ -140,7 +142,8 @@ function renderVolunteer() {
 
 function volunteerRoutes(pickup) {
   const area = (state.startingAreas || []).find(({ name }) => name === startingArea);
-  const routes = [{ location: pickup.location, minutes: pickup.minutes },
+  const routes = [{ location: pickup.location, minutes: pickup.minutes,
+    weight_grams: pickup.weight_grams, easy_to_carry: pickup.easy_to_carry },
     ...(pickup.routeOptions || []).map((route) => ({ ...route }))];
   for (const route of routes) {
     const approach = area?.times[route.location];
@@ -164,15 +167,23 @@ function renderPickups(pickups) {
       <th scope="col">Status</th><th scope="col">Volunteer</th><th scope="col">Actions</th></tr></thead>
     ${pickups.map((pickup) => {
       const routes = showEstimate ? volunteerRoutes(pickup) : [pickup];
+      const known = routes.filter((route) => Number.isInteger(route.approach));
+      const closest = known.length > 1 ? Math.min(...known.map(({ approach }) => approach)) : null;
       return `<tbody>${routes.map((route, index) => `
       <tr>
         <td class="route"><strong>${escapeHtml(route.location)}</strong><small>To ${escapeHtml(pickup.shelter)}</small>
           ${routes.length > 1 ? `<span class="entry-note">Option ${index + 1} of ${routes.length} for this bundle</span>` : ""}</td>
         <td>${(pickup.items || [pickup]).map(bundleLine).join("<br>")}
+          ${showEstimate ? `<div class="pickup-tags">
+            ${pickup.needed_today ? '<span class="badge claimed">Needed today</span>' : ""}
+            ${pickup.completes_request ? '<span class="badge open">Completes the request</span>' : ""}
+            ${route.easy_to_carry ? '<span class="badge open" title="Estimated bundle weight is 5 kg or less">Easy to carry</span>' : ""}
+          </div>` : ""}
+          ${showEstimate && route.weight_grams ? `<span class="entry-note">About ${kilograms.format(route.weight_grams / 1000)} kg</span>` : ""}
           ${showEstimate && index === 0 && open.length > 1 && pickup.status === "open" && unitCount(pickup) === largest
             ? '<br><span class="badge claimed">Most items</span>' : ""}
           ${!showEstimate && pickup.minutes ? `<span class="entry-note">${pickup.minutes} min estimated</span>` : ""}</td>
-        ${showEstimate ? `<td>${renderRouteTime(route, index === 0 && routes.filter((entry) => entry.total).length > 1)}</td>` : ""}
+        ${showEstimate ? `<td>${renderRouteTime(route, index === 0 && known.length > 1, route.approach === closest)}</td>` : ""}
         <td><span class="badge ${escapeHtml(pickup.status)}">${escapeHtml(statusNames[pickup.status])}</span></td>
         <td>${pickup.volunteer ? escapeHtml(pickup.volunteer) : "Unassigned"}</td>
         <td><div class="actions">${pickupActions(pickup, route.location)}</div></td>
@@ -181,10 +192,11 @@ function renderPickups(pickups) {
   </table></div>`;
 }
 
-function renderRouteTime(route, fastest) {
+function renderRouteTime(route, fastest, closest) {
   if (route.total) {
     return `<strong>${route.total} min total</strong><span class="entry-note">${route.approach} min to pickup · ${route.minutes} min onward + handling</span>
-      ${fastest ? '<span class="badge open">Fastest for you</span>' : ""}`;
+      <div class="pickup-tags">${fastest ? '<span class="badge open">Fastest for you</span>' : ""}
+        ${closest ? '<span class="badge open">Closest pickup</span>' : ""}</div>`;
   }
   return route.minutes ? `<strong>${route.minutes} min</strong><span class="entry-note">From collection point, incl. handling</span>`
     : '<span class="entry-note">Not estimated</span>';
@@ -250,19 +262,24 @@ function openEditor(title, markup, label, save) {
 
 function createStock() {
   openEditor("Add collection stock", field("Collection point", "location") + field("Item", "item") +
-    field("Quantity", "total", "number"), "Add stock", (values) =>
-      change("/stock", { ...values, total: Number(values.total) }, "Stock added."));
+    field("Quantity", "total", "number") +
+    '<label class="field">Approximate weight per item in grams (optional)<input name="unit_weight_grams" type="number" min="1" max="100000" step="1"></label>',
+    "Add stock", ({ unit_weight_grams, ...values }) =>
+      change("/stock", { ...values, total: Number(values.total),
+        ...(unit_weight_grams ? { unit_weight_grams: Number(unit_weight_grams) } : {}) }, "Stock added."));
 }
 
 function createRequest() {
   const row = () => `<div class="request-line">${field("Item", "item")} ${field("Quantity needed", "needed", "number")}</div>`;
-  openEditor("Add shelter request", field("Shelter", "shelter") + `<div id="request-lines">${row()}</div>
-    <button class="secondary" id="add-request-line" type="button">Add another item</button>`, "Add request", ({ shelter }) => {
+  openEditor("Add shelter request", field("Shelter", "shelter") +
+    '<label class="field">Needed by (optional)<input name="due_date" type="date"></label>' +
+    `<div id="request-lines">${row()}</div><button class="secondary" id="add-request-line" type="button">Add another item</button>`,
+  "Add request", ({ shelter, due_date }) => {
     const items = Array.from(fields.querySelectorAll(".request-line"), (line) => ({
       item: line.querySelector('[name="item"]').value,
       needed: Number(line.querySelector('[name="needed"]').value)
     }));
-    return change("/requests", { shelter, items }, "Shelter request added.");
+    return change("/requests", { shelter, items, ...(due_date ? { due_date } : {}) }, "Shelter request added.");
   });
   const lines = fields.querySelector("#request-lines");
   fields.querySelector("#add-request-line").addEventListener("click", (event) => {

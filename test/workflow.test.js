@@ -88,7 +88,10 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   const api = await startServer(context, ':memory:');
   const demo = await api('/api/demo/scheduler', {});
   assert.equal(demo.status, 200);
+  assert.equal(demo.data.pickups[0].completes_request, true);
+  assert.equal(demo.data.pickups[0].easy_to_carry, false);
   const { shelter, times } = demo.data.schedulerDemo;
+  assert.equal((await api('/api/requests', { shelter, item: 'Scarves', needed: 2, due_date: '2026-02-30' })).status, 400);
 
   const preview = await api('/api/plans/preview', { shelter, times });
   assert.equal(preview.status, 200);
@@ -117,10 +120,15 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   assert.equal(scheduled.status, 200);
   const bundle = scheduled.data.pickups.find((pickup) => pickup.shelter === shelter);
   assert.equal(bundle.items.length, 3);
+  assert.equal(bundle.completes_request, false);
+  assert.equal(bundle.needed_today, true);
+  assert.equal(bundle.weight_grams, 3780);
+  assert.equal(bundle.easy_to_carry, true);
   assert.equal(scheduled.data.requests.find(({ id }) => id === scarves.id).reserved, 0);
 
   const route = '/api/pickups/' + bundle.id;
   assert.deepEqual(bundle.routeOptions.map(({ location }) => location), [delhi.saket, delhi.crPark]);
+  assert.ok(bundle.routeOptions.every((option) => option.weight_grams === 3780 && option.easy_to_carry));
   const choices = [delhi.saket, delhi.crPark];
   const volunteers = ['Asha', 'Kabir'];
   const claims = await Promise.all(choices.map((location, index) =>
@@ -136,6 +144,10 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   const payload = { volunteer: volunteers[winner], stock_id: stock.id, request_id: scarves.id, quantity: 2 };
   const results = await Promise.all([api(route + '/add-item', payload), api(route + '/add-item', payload)]);
   assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
+  const updated = results.find(({ status }) => status === 200).data.pickups.find(({ id }) => id === bundle.id);
+  assert.equal(updated.completes_request, true);
+  assert.equal(updated.weight_grams, null);
+  assert.equal(updated.easy_to_carry, false);
   const delivered = await api(route + '/deliver', { volunteer: volunteers[winner] });
   assert.equal(delivered.status, 200);
   assert.deepEqual(delivered.data.requests.filter((request) => request.shelter === shelter)

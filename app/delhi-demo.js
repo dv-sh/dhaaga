@@ -13,7 +13,7 @@ const startingAreas = [
   {
     name: "Hauz Khas",
     times: { [locations.campus]: 4, [locations.library]: 8, [locations.west]: 3,
-      [locations.sports]: 20, [locations.depot]: 15, [locations.saket]: 18, [locations.crPark]: 20 },
+      [locations.sports]: 20, [locations.depot]: 15, [locations.saket]: 13, [locations.crPark]: 20 },
   },
   {
     name: "Lajpat Nagar",

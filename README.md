@@ -24,6 +24,8 @@ Open http://127.0.0.1:3000. The default SQLite database is in `.local/`. For a f
 4. Claim one option. Other routes for the same bundle disappear. When the volunteer chooses a different collection point, the reservation moves there in the same database update as the claim.
 5. To try an add-on, add a request for scarves at Nizamuddin Winter Shelter and add scarves to the claimed pickup's collection point. Return to the volunteer view and click **Take extra items?**.
 
+The volunteer board marks the shortest approach as **Closest pickup**, even if a different option is **Fastest for you** overall. The sample bundle also shows **Needed today**, **Completes the request**, and **Easy to carry**. The last badge requires a known estimated weight of 5 kg or less.
+
 Use **Optimize pickups** for other shelter requests. Enter estimated one-way travel minutes from each matching collection point. The planner adds eight minutes of handling per trip, compares combinations of up to 12 collection points, and shows any shortage before it reserves stock. There is no maps API or live traffic input.
 
 ### Claim conflict and revision

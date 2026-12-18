@@ -63,6 +63,8 @@ tr:last-child td { border-bottom: 0; }
 .badge.open { background: var(--pale); color: #2c5340; }
 .badge.claimed { background: var(--gold); color: #6c501b; }
 .badge.delivered { background: #e3eee9; color: #264a3d; }
+.pickup-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pickup-tags:empty { display: none; }
 .entry { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 12px 21px; border-bottom: 1px solid #eeeee8; }
 .entry:last-child { border-bottom: 0; }
 .entry-note { display: block; }

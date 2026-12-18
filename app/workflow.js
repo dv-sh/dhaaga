@@ -4,6 +4,14 @@ const { locations: delhi, startingAreas } = require("./delhi-demo");
 
 const MAX_LABEL_LENGTH = 100;
 const MAX_QUANTITY = 100_000;
+const EASY_CARRY_GRAMS = 5_000;
+const delhiDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata",
+  year: "numeric", month: "2-digit", day: "2-digit" });
+
+function todayInDelhi() {
+  const parts = Object.fromEntries(delhiDate.formatToParts().map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 class WorkflowError extends Error {
   constructor(status, message) {
@@ -42,17 +50,26 @@ function findRecord(records, id, name) {
 
 function addStock(state, body) {
   const total = positiveInteger(body, "total");
+  const weight = Object.hasOwn(body, "unit_weight_grams") ? positiveInteger(body, "unit_weight_grams") : null;
   state.stock.push({
     id: randomUUID(),
     location: requiredText(body, "location"),
     item: requiredText(body, "item"),
     total,
     available: total,
+    ...(weight === null ? {} : { unit_weight_grams: weight }),
   });
 }
 
 function addRequest(state, body) {
   const shelter = requiredText(body, "shelter");
+  const dueDate = body.due_date;
+  if (dueDate !== undefined) {
+    const date = typeof dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? new Date(dueDate) : null;
+    if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dueDate) {
+      throw new WorkflowError(400, "Enter a valid shelter deadline.");
+    }
+  }
   const items = Object.hasOwn(body, "items") ? body.items : [body];
   if (!Array.isArray(items) || !items.length || items.length > 20) {
     throw new WorkflowError(400, "Enter between 1 and 20 item lines.");
@@ -61,11 +78,11 @@ function addRequest(state, body) {
     if (!line || typeof line !== "object" || Array.isArray(line)) {
       throw new WorkflowError(400, "Each request line needs an item and quantity.");
     }
-    addRequestLine(state, shelter, line);
+    addRequestLine(state, shelter, line, dueDate);
   }
 }
 
-function addRequestLine(state, shelter, body) {
+function addRequestLine(state, shelter, body, dueDate) {
   state.requests.push({
     id: randomUUID(),
     shelter,
@@ -73,6 +90,7 @@ function addRequestLine(state, shelter, body) {
     needed: positiveInteger(body, "needed"),
     reserved: 0,
     delivered: 0,
+    ...(dueDate === undefined ? {} : { due_date: dueDate }),
   });
 }
 
@@ -130,8 +148,10 @@ function confirmPlan(state, body) {
 function loadSchedulerDemo(state) {
   if (state.schedulerDemo) throw new WorkflowError(409, "The scheduler demo is already loaded.");
   const shelter = "Nizamuddin Winter Shelter";
-  const items = [{ item: "Jackets", needed: 5 }, { item: "Pairs of socks", needed: 7 }, { item: "Caps", needed: 4 }];
-  addRequest(state, { shelter, items });
+  const items = [{ item: "Jackets", needed: 5, unit_weight_grams: 600 },
+    { item: "Pairs of socks", needed: 7, unit_weight_grams: 60 },
+    { item: "Caps", needed: 4, unit_weight_grams: 90 }];
+  addRequest(state, { shelter, items, due_date: todayInDelhi() });
   const locations = [{ location: delhi.west, minutes: 5 }, { location: delhi.sports, minutes: 6 },
     { location: delhi.depot, minutes: 12 }, { location: delhi.saket, minutes: 16 },
     { location: delhi.crPark, minutes: 17 }];
@@ -208,13 +228,44 @@ function alternativeLines(state, pickup, location) {
 
 function routeOptions(state, pickup) {
   if (pickup.status !== "open" || !pickup.items || !pickup.routeTimes) return [];
-  return pickup.routeTimes.filter(({ location }) => location !== pickup.location && alternativeLines(state, pickup, location))
-    .map(({ location, minutes }) => ({ location, minutes: minutes + HANDLING_MINUTES }));
+  const options = [];
+  for (const { location, minutes } of pickup.routeTimes) {
+    if (location === pickup.location) continue;
+    const lines = alternativeLines(state, pickup, location);
+    if (lines) options.push({ location, minutes: minutes + HANDLING_MINUTES, ...carryInfo(state, lines) });
+  }
+  return options;
+}
+
+function carryInfo(state, lines) {
+  let grams = 0;
+  for (const line of lines) {
+    const weight = state.stock.find(({ id }) => id === line.stock_id)?.unit_weight_grams;
+    if (!Number.isInteger(weight)) return { weight_grams: null, easy_to_carry: false };
+    grams += weight * line.quantity;
+  }
+  return { weight_grams: grams, easy_to_carry: grams <= EASY_CARRY_GRAMS };
+}
+
+function requestInfo(state, pickup, today) {
+  if (pickup.status !== "open" && pickup.status !== "claimed") return {};
+  const quantities = new Map();
+  for (const line of pickupLines(pickup)) {
+    quantities.set(line.request_id, (quantities.get(line.request_id) || 0) + line.quantity);
+  }
+  const requests = state.requests.filter((request) => request.shelter === pickup.shelter && request.needed > request.delivered);
+  return {
+    needed_today: requests.some((request) => quantities.has(request.id) && request.due_date === today),
+    completes_request: requests.length > 0 && requests.every((request) =>
+      (quantities.get(request.id) || 0) >= request.needed - request.delivered),
+  };
 }
 
 function presentState(state) {
+  const today = todayInDelhi();
   return { ...state, startingAreas, pickups: state.pickups.map((pickup) => ({
-    ...pickup, routeOptions: routeOptions(state, pickup),
+    ...pickup, ...requestInfo(state, pickup, today), ...carryInfo(state, pickupLines(pickup)),
+    routeOptions: routeOptions(state, pickup),
   })) };
 }
 
@@ -367,6 +418,7 @@ function seedState() {
         item: "Blankets",
         total: 30,
         available: 30,
+        unit_weight_grams: 950,
       },
       {
         id: "library-jackets",
