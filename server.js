@@ -38,6 +38,7 @@ const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
 };
 
 function sendJson(response, status, body) {
@@ -75,7 +76,7 @@ const server = createServer(async (request, response) => {
 
     const file = path === '/' ? 'index.html' : path.slice(1);
     const contentType = contentTypes[extname(file)];
-    if (request.method === 'GET' && /^[a-zA-Z0-9_-]+\.[a-z]+$/.test(file) && contentType) {
+    if (request.method === 'GET' && /^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file) && contentType) {
       try {
         const contents = await readFile(join(__dirname, 'web', file));
         response.writeHead(200, { 'Content-Type': contentType });

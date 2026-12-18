@@ -10,10 +10,20 @@
   <script src="./badge-help.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#dashboard">Skip to pickup board</a>
   <header class="topbar">
     <div class="frame topbar-inner">
-      <a class="wordmark" href="./"><span class="brand-icon" aria-hidden="true">BR</span> Blanket Run</a>
-      <span class="top-note">Delhi winter donation drive</span>
+      <a class="wordmark" href="./">
+        <svg class="brand-icon" aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+          <rect x="6" y="8" width="24" height="20" rx="3"/>
+          <path d="M6 15h24M6 21h24M13 8v20M23 8v20M10 28v3m5-3v3m6-3v3m5-3v3"/>
+        </svg>
+        Blanket Run
+      </a>
+      <nav class="switch" aria-label="Dashboard view">
+        <a href="./" data-view="coordinator" aria-current="page">Coordinator</a>
+        <a href="?view=volunteer" data-view="volunteer">Volunteer</a>
+      </nav>
     </div>
   </header>
   <main>
@@ -22,11 +32,8 @@
         <div>
           <h1 id="page-title" tabindex="-1">Coordinator dashboard</h1>
           <p id="page-description">Track donations, shelter requests and volunteer pickups.</p>
-          <nav class="switch" aria-label="Dashboard view">
-            <a href="./" data-view="coordinator" aria-current="page">Coordinator</a>
-            <a href="?view=volunteer" data-view="volunteer">Volunteer</a>
-          </nav>
         </div>
+        <span class="top-note">Delhi winter donation drive</span>
       </div>
     </section>
     <div class="frame workspace">
@@ -34,7 +41,7 @@
         <span id="feedback-mark" aria-hidden="true"></span><span id="feedback-text"></span>
       </div>
       <div id="load-error" hidden><button class="secondary" id="retry">Retry loading</button></div>
-      <div id="dashboard" aria-busy="true">
+      <div id="dashboard" tabindex="-1" aria-busy="true">
         <div class="skeleton" role="status" aria-label="Loading pickup board">
           <div class="skeleton-totals" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="skeleton-board" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -44,7 +51,7 @@
   </main>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="editor-form">
-      <div class="editor-header"><h2 id="editor-title" tabindex="-1"></h2><button class="close" type="button" aria-label="Close dialog">×</button></div>
+      <div class="editor-header"><h2 id="editor-title" tabindex="-1"></h2><button class="close" type="button" aria-label="Close dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button></div>
       <div id="editor-fields"></div>
       <p id="editor-error" role="alert" hidden></p>
       <div class="editor-actions">
