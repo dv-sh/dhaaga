@@ -1,0 +1,27 @@
+const { WorkflowError, applyAction } = require('./workflow');
+
+async function handleRequest({ method, path, body, store }) {
+  try {
+    if (method === 'GET' && path === '/api/state') {
+      return { status: 200, body: await store.read() };
+    }
+
+    if (method === 'POST' && path.startsWith('/api/')) {
+      const input = body === undefined ? {} : body;
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { status: 400, body: { error: 'Expected a JSON object.' } };
+      }
+      const state = await store.update((current) => applyAction(current, path, input));
+      return { status: 200, body: state };
+    }
+
+    return { status: 404, body: { error: 'This endpoint does not exist.' } };
+  } catch (error) {
+    if (error instanceof WorkflowError) {
+      return { status: error.status, body: { error: error.message } };
+    }
+    throw error;
+  }
+}
+
+module.exports = { handleRequest };

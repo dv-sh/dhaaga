@@ -1,0 +1,46 @@
+# Blanket Run handoff
+
+## Project and user
+
+Blanket Run is a Winter Hacks project for a volunteer coordinator running a winter donation drive. The coordinator needs to know which collection point has stock, what shelters still need, which pickups are assigned, and which have arrived. [Hackathon brief and judging](https://www.wemakedevs.org/aws/winter#ideas) · [Submission rules](https://www.wemakedevs.org/aws/rules)
+
+The user wants to learn how a full-stack app and AWS work while the agent handles implementation. Keep updates concrete. Describe the visible behavior, follow one request through the frontend, API, workflow and database, and include a browser action the user can try without writing code. They come from AI/ML and computer vision and are new to web development and AWS.
+
+## Current state
+
+- The playable prototype has a coordinator dashboard and a volunteer view. The coordinator can add stock and shelter requests, schedule and revise pickups, and cancel them. Asha and Kabir are fictional volunteer identities chosen in the browser. The assigned volunteer can confirm delivery.
+- The app uses plain HTML, CSS and JavaScript in the browser and Node.js on the backend. Local runs use SQLite. AWS deployment is defined using SAM for API Gateway, Lambda, and DynamoDB. Amplify Hosting is the intended frontend host.
+- The local browser demo and automated tests passed. Two competing claims produced one winner and one conflict. Revising a pickup from 20 to 12 restored eight units to available stock. Delivery moved the quantity from reserved to delivered, and the resulting state survived a restart. Lambda was also checked with a mocked DynamoDB client. A live AWS deployment still needs to be created and tested.
+- The demo has no authentication. The coordinator view and chosen volunteer name are UI controls, and the backend trusts the supplied demo identity. Use fictional stock, shelters and people. Real-world use would need authenticated roles and server-side identity checks.
+
+## Run and verify
+
+Use Node.js 24. From the repository root, run `node server.js` and open [the local app](http://127.0.0.1:3000). Run `node --test` for the local integration test. SQLite persists in `.local/` by default. For an isolated demo, start a separate process with `BLANKET_RUN_DB=:memory:` and a different `PORT`. See [README.md](README.md) for PowerShell and AWS deployment instructions.
+
+The seed has 30 blankets at the Campus Collection Desk, a 20-blanket request at North Gate Shelter, and an existing open pickup reserving those 20. Start two volunteer tabs before clicking **Claim**. One succeeds, the other sees the conflict and refreshes. Open **Revise** from the coordinator view and change both fields to 12. Verify 18 available, 12 reserved and zero delivered. Return to the winning volunteer's tab, refresh, and confirm delivery.
+
+## Code map
+
+| Path | Purpose |
+|---|---|
+| [web/](web/) | Static HTML, CSS, browser logic, and API base URL config. The empty value calls the local server on the same origin. |
+| [server.js](server.js) | Serves static assets and adapts HTTP requests to the shared API. Uses a SQLite transaction for writes. |
+| [app/api.js](app/api.js) | Dispatches API requests and turns workflow errors into HTTP responses. |
+| [app/workflow.js](app/workflow.js) | Owns seed data, validation, and stock, request, and pickup changes. Keep business rules here so both runtimes behave the same. |
+| [app/lambda.js](app/lambda.js) | API Gateway adapter and DynamoDB persistence. Conditional writes use a drive version and retry against fresh state when another request writes first. |
+| [template.yaml](template.yaml) | AWS SAM resources, Lambda permissions, CORS origin parameter, and API base URL output. |
+| [test/workflow.test.js](test/workflow.test.js) | Integration test over HTTP with two server processes sharing a temporary SQLite database. |
+
+## Workflow rules to preserve
+
+- Scheduling reserves stock immediately and increases reserved quantity for the shelter. Claiming assigns the volunteer and leaves inventory totals alone.
+- One open pickup can only be claimed once. The backend enforces this on committed database state. A stale browser can still show a **Claim** button and must handle HTTP 409.
+- Revision can update the shelter's total need and pickup quantity together. A rejected revision must leave both records and stock intact. Other allocations and already delivered quantities still count against the total need.
+- Cancelling releases the reservation. Delivery reduces reserved quantity and increases delivered quantity. The assigned volunteer must confirm it.
+- SQLite and DynamoDB store the whole demo drive as one record. Keep the workflow action free of external side effects because the DynamoDB adapter can rerun it during a write conflict. A larger deployment would need a data model sized for multiple drives and growing history.
+
+## Next work
+
+1. Deploy the SAM stack in an authorized AWS account. Set the frontend origin and API base URL, then verify the same claim, revision, and delivery flows against live AWS.
+2. Keep the development repository private as requested. The rules require a public repository for submission, so settle how to share it before submitting and check that any published history matches the event. The submission also requires a short writeup naming AI coding tools and a YouTube demo under three minutes that shows AWS in use.
+3. Update this file whenever behavior, key files, test commands, or deployment status changes. Keep the README focused on running and deploying the app. Record verified outcomes here with enough detail for the next agent to reproduce them.

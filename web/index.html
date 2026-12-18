@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blanket Run</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <a class="wordmark" href="./"><span class="brand-icon" aria-hidden="true">✳</span> Blanket Run</a>
+      <span class="top-note">Winter donation drive</span>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="heading">
+      <div>
+        <h1 id="page-title">Coordinator dashboard</h1>
+        <p id="page-description">Track donations, shelter requests and volunteer pickups.</p>
+      </div>
+      <nav class="switch" aria-label="Dashboard view">
+        <button data-view="coordinator" aria-pressed="true">Coordinator</button>
+        <button data-view="volunteer" aria-pressed="false">Volunteer</button>
+      </nav>
+    </section>
+    <div id="feedback" role="status" aria-live="polite" tabindex="-1" hidden></div>
+    <div id="load-error" hidden><button class="secondary" id="retry">Retry loading</button></div>
+    <div id="dashboard" aria-busy="true"><p class="loading">Loading drive…</p></div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="editor-header"><h2 id="editor-title"></h2><button class="close" type="button" aria-label="Close dialog">×</button></div>
+      <div id="editor-fields"></div>
+      <p id="editor-error" role="alert" hidden></p>
+      <div class="editor-actions">
+        <button class="secondary" type="button" id="dismiss">Cancel</button>
+        <button class="primary" type="submit" id="submit-editor">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

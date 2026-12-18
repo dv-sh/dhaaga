@@ -1,0 +1,8 @@
+.local/
+.aws-sam/
+node_modules/
+.env
+.env.*
+.aws/
+*.pem
+*.key
