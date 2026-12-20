@@ -53,5 +53,4 @@
 .series .far{z-index:-2;transform:translate(5%,-12%) rotate(3deg) scale(.93)}
 .series .near{z-index:-1;transform:translate(-2%,-7%) rotate(-2.5deg) scale(.97)}
 .series .tapestry{position:relative}
-.nextQuilts{font-size:16px;color:var(--muted);margin-top:20px}
 .tally b{white-space:nowrap}

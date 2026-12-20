@@ -30,7 +30,7 @@ function drawScene(phase){
   image.src='delhi.svg#'+key;
   scene.append(image);
   const layers={
-    mist:'<path class="fog" d="M45 157H220M330 125H499M470 155H609M90 191H249" stroke="#fff" stroke-linecap="round" stroke-width="13"/><path class="fog near" d="M150 174H339M436 203H583" stroke="#fff" stroke-linecap="round" stroke-width="8"/>',
+    mist:'',
     dusk:'<g class="flight" fill="none" stroke="#512e3b" stroke-width="3" stroke-linecap="round"><path d="M10 52q11-1 15 6 3-10 13-10M50 35q10 1 13 6 3-7 12-7M72 64q8-1 11 5 3-8 10-8"/></g>',
     night:'<path class="beam" d="M383 130L552 159 551 209 383 138Z" fill="#ffe299" opacity=".35"/><g fill="#ffe79d"><circle cx="382" cy="134" r="5"/><path d="M114 176h7v10h-7zm26 17h7v10h-7zm276-36h7v10h-7zm0 18h7v10h-7z"/></g>'
   };

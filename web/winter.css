@@ -1,11 +1,11 @@
 .dhaaga{
- --sky:#dee8e4;--base:#f1f4ee;--ink:#183f37;--muted:#435c56;--line:#b5c7be;
+ --sky:#d0dedb;--base:#f1f4ee;--ink:#183f37;--muted:#435c56;--line:#b5c7be;
  --accent:#155443;--on:#fff;--alert:#a4311c;--thread:#bc3d1c;--nav:#24433b;--navtext:#f6f8ec;
  background:linear-gradient(180deg,var(--sky),var(--base) 76vh) fixed;
  min-height:100vh;color:var(--ink)
 }
 .dhaaga[data-phase=dusk]{
- --sky:#f7b995;--base:#fff0e4;--ink:#4d2430;--muted:#67433f;--line:#c49682;
+ --sky:#edab98;--base:#ffefe3;--ink:#4d2430;--muted:#67433f;--line:#c49682;
  --accent:#7d3130;--alert:#89261b;--thread:#992815;--nav:#552f38;--navtext:#ffdfc3
 }
 .dhaaga[data-phase=night]{
@@ -57,8 +57,6 @@
 .winterScene{position:relative;pointer-events:none}
 .winterScene img,.winterScene svg{width:100%;display:block}
 .winterScene svg{position:absolute;inset:0}
-.fog{animation:drift 8s ease-in-out infinite alternate;opacity:.65}
-.fog.near{animation-direction:alternate-reverse;animation-duration:5s;opacity:.52}
 .flight{animation:birds 14s linear infinite}
 .breath{animation:exhale 3.7s ease-out infinite;opacity:0}
 .breath.later{animation-delay:.27s}
@@ -69,7 +67,6 @@
 }
 @keyframes lamplight{to{opacity:.17}}
 @keyframes birds{from{transform:translate(-100px,5px)}50%{transform:translate(300px,-22px)}to{transform:translate(680px,10px)}}
-@keyframes drift{from{transform:translateX(-25px)}to{transform:translateX(28px)}}
 @keyframes fall{45%{transform:translate(var(--drift),45vh)}to{transform:translate(-20px,102vh)}}
 @keyframes leaves{40%{transform:translate(90px,35vh) rotate(250deg)}to{transform:translate(-55px,105vh) rotate(560deg)}}
 @keyframes frost{to{transform:translate(160px,76vh);opacity:0}}

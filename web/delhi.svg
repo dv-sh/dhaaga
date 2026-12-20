@@ -4,12 +4,12 @@
 :is(#night,#night-still):target ~ .sun{display:none}
 :is(#night,#night-still):target ~ .skyline{fill:#775869}
 :is(#night,#night-still):target ~ .moon{display:inline}
-:is(#mist,#mist-still):target ~ .sun{fill:#ffd79b}
-:is(#dusk,#dusk-still):target ~ .sun{fill:#f5783b}
+:is(#mist,#mist-still):target ~ .sun{fill:url(#morning);transform:translate(-75px,-30px) scale(.62);transform-origin:418px 124px}
+:is(#dusk,#dusk-still):target ~ .sun{fill:url(#evening)}
 .moon{display:none}
 #yarn{display:none}
 :is(#night,#night-still):target ~ .birds{display:none}
-:is(#dusk,#dusk-still):target ~ .sun{transform:translateY(38px) scale(.84);transform-origin:418px 124px}
+:is(#dusk,#dusk-still):target ~ .sun{transform:translate(-51px,16px) scale(.86);transform-origin:418px 124px}
 @media(prefers-reduced-motion:no-preference){
  :target:not([id$="-still"]) ~ g .scarf{animation:floatScarf 2.8s ease-in-out infinite alternate}
  @keyframes floatScarf{to{d:path("M284 90C231 106 231 49 173 70S97 64 54 95")}}
@@ -19,9 +19,29 @@
  :target:not([id$="-still"]) ~ #yarn{animation:stitch 1.3s ease-out}
  @keyframes stitch{from{stroke-dashoffset:450}}
 }
+ .morning,.evening{display:none}
+:is(#dusk,#dusk-still):target ~ .eastTree{transform:translate(564px,195px) scale(.86)}
+:is(#mist,#mist-still):target ~ .morning,:is(#dusk,#dusk-still):target ~ .evening{display:inline}
+:is(#mist,#mist-still):target ~ .skyline{fill:#9badac}
+:is(#mist,#mist-still):target ~ .gate{fill:#c48a62}
+:is(#mist,#mist-still):target ~ .eastTree{display:none}
+:is(#dusk,#dusk-still):target ~ .skyline{fill:#cc6761}
+:is(#dusk,#dusk-still):target ~ .gate{fill:#993f3c}
+:is(#dusk,#dusk-still):target ~ .birds{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #mist:target ~ .morning .steam{animation:steam 3s ease-out infinite}
+ #mist:target ~ .morning .rolling{animation:roll 11s ease-in-out infinite alternate}
+ #dusk:target ~ .evening .kite{animation:sway 5s ease-in-out infinite alternate;transform-origin:550px 57px}
+ @keyframes roll{to{transform:translateX(30px)}}
+ @keyframes steam{0%{opacity:0;transform:translateY(5px)}35%{opacity:1}100%{opacity:0;transform:translate(7px,-12px)}}
+ @keyframes sway{to{transform:rotate(9deg) translate(8px,-5px)}}
+}
 </style>
 <path id="yarn" d="M4 197C81 246 61 133 26 157S89 213 66 93" fill="none" stroke="#e84324" stroke-width="4" stroke-linecap="round" stroke-dasharray="450"/>
 <defs>
+ <linearGradient id="morning" x2="0" y2="1"><stop stop-color="#ffcc82"/><stop offset="1" stop-color="#fff4d1"/></linearGradient>
+ <linearGradient id="evening" x2="0" y2="1"><stop stop-color="#ffec8b"/><stop offset=".6" stop-color="#ff9b2f"/><stop offset="1" stop-color="#ed5245"/></linearGradient>
+ <linearGradient id="mistBank" x2="0" y2="1"><stop stop-color="#fbfffa" stop-opacity=".85"/><stop offset="1" stop-color="#dde9de" stop-opacity=".14"/></linearGradient>
  <pattern id="knit" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 1l5 5 5-5" stroke="#ac3421" fill="none" stroke-width="2"/></pattern>
  <g id="tree"><path fill="#347458" d="M-2 0C-83 6-22-113 4-97 24-83 64-1-2 0"/><path d="M0 35V-68m0 40 19-22M0-12l-22-27" stroke="#153f35" stroke-width="4" fill="none"/></g>
  <g id="wheel"><circle r="25" fill="#193333"/><circle r="14" fill="#fff2d9"/><circle r="7" fill="#b47c49"/></g>
@@ -30,14 +50,43 @@
 <g class="moon" fill="#ffeab7"><path d="M458 17a42 42 0 1 0 45 60A44 44 0 0 1 458 17"/>
 <circle cx="308" cy="64" r="2"/><circle cx="197" cy="29" r="2"/><circle cx="520" cy="25" r="2"/><circle cx="571" cy="65" r="2"/></g>
 <circle class="sun" cx="418" cy="124" r="113" fill="#ffb633"/>
+<g class="evening">
+ <path d="M92 114Q160 90 270 111Q360 91 433 111Q316 120 92 114M311 78Q380 63 489 74L452 82Z" fill="#ffb46c"/>
+ <path d="M482 197Q513 142 553 61" fill="none" stroke="#883447" stroke-width="1.5"/>
+ <g class="kite">
+  <path d="M552 20 585 49 554 85 523 49Z" fill="#b71e38"/>
+  <path d="M552 20 554 85 523 49Z" fill="#ffcc54"/>
+  <path d="M523 49Q553 30 585 49M552 20 554 85" stroke="#fff1bb" stroke-width="2" fill="none"/>
+  <path d="M554 83 564 96 545 96Z" fill="#ae283a"/>
+  <path d="M553 91Q555 112 577 112T602 140" fill="none" stroke="#bb3642" stroke-width="3"/>
+ </g>
+ <g transform="translate(3 -32)"><path d="M128 42 149 53 140 74 119 61Z" fill="#62426a"/><path d="M128 42 140 74 119 61Z" fill="#d95739"/>
+ <path d="M140 74Q166 89 170 121" stroke="#703548" fill="none"/></g>
+</g>
 <path class="skyline" d="M30 232v-50h40v-27h24v-8h11v8h17v30h46v-53h30v-19h7v19h24v43h32v-75h12v-8h13v8h15v76h54v-31h51v28h120v-56h29v25h34v90" fill="#ebc89e"/>
-<path d="M350 226v-23h12V97h-9V80h17V64h20V50h57v14h21v16h17v17h-10v106h12v23h-45v-82a24 24 0 00-48 0v82" fill="#c76638"/>
+<path class="gate" d="M350 226v-23h12V97h-9V80h17V64h20V50h57v14h21v16h17v17h-10v106h12v23h-45v-82a24 24 0 00-48 0v82" fill="#c76638"/>
 <path d="M354 92h130m-115 8v96m99-96v96M391 58h55" fill="none" stroke="#963e27" stroke-width="5"/>
 <path d="M382 77h73" stroke="#ffcf8c" stroke-width="6"/>
 <path class="birds" d="M194 60q12-3 18 6 1-11 15-14m69-21q9 0 13 6 3-10 12-10m180 18q10 0 14 7 6-12 16-11" stroke="#254139" fill="none" stroke-width="3"/>
 
-<use href="#tree" transform="translate(103 206) scale(.72)"/><use href="#tree" transform="translate(555 185) scale(1.44)"/><use href="#tree" transform="translate(605 210) scale(.73)"/>
+<g class="morning" fill="url(#mistBank)">
+ <path class="rolling" d="M22 174Q77 138 166 157T350 144Q447 123 571 146L631 202H20Z"/>
+ <path d="M16 209Q175 179 277 194T470 179Q536 163 632 194V229H16Z"/>
+</g>
+<use href="#tree" transform="translate(103 206) scale(.72)"/><use class="eastTree" href="#tree" transform="translate(555 185) scale(1.44)"/><use href="#tree" transform="translate(605 210) scale(.73)"/>
 <path d="M4 239q80-43 163-20l286 1q99-67 203 15l-116 9H94" fill="#174638"/>
+<g class="morning">
+ <path d="M492 222V111H590V222" stroke="#54392f" stroke-width="6" fill="none"/>
+ <path d="M477 115 493 94H590L605 115V124H477Z" fill="#c4422b"/>
+ <path d="M492 115 505 94H519L508 115V124H492ZM524 115 531 94H546L540 115V124H524ZM556 115 557 94H573L572 115V124H556Z" fill="#ffce73"/>
+ <rect x="484" y="174" width="114" height="45" rx="3" fill="#efab46"/>
+ <path d="M479 174H603" stroke="#663b2e" stroke-width="7"/>
+ <text x="541" y="205" fill="#563026" font-family="Georgia,serif" text-anchor="middle" font-size="24" font-weight="bold">CHAI</text>
+ <path d="M509 171Q505 149 520 148Q535 148 532 171ZM511 164L499 152 503 151 516 158" fill="#415454"/>
+ <path d="M529 154Q547 152 530 166M516 147h9" fill="none" stroke="#415454" stroke-width="4"/>
+ <path d="M549 156H562L560 171H551ZM570 156H583L581 171H572Z" fill="#a24729"/>
+ <path class="steam" d="M501 148q-7-5-1-11t-1-10M555 152q-5-5 0-10t0-9M576 152q-5-5 0-10t0-9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+</g>
 <ellipse cx="294" cy="241" rx="204" ry="6" fill="#112f29"/>
 <g transform="translate(12 -2)">
 <use href="#wheel" x="194" y="216"/><use href="#wheel" x="369" y="216"/>

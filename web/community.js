@@ -63,16 +63,20 @@ function delhiQuilt(count){
   ${stitches}<rect width="960" height="540" fill="url(#weave)"/></svg>`;
 }
 
-// Small textile studies for later campaigns. They don't count toward this drive.
-function futureQuilt(rose){
-  const sky=rose?'#b64857':'#275166';
-  const ground=rose?'#f49b65':'#71b1a5';
-  const motif=rose?'M0 65H12V42H22V30L30 19 38 30V42H48V65H60V100H0Z':
-    'M0 96 30 25 60 96Z';
+// Delhi textile studies behind the active quilt.
+function futureQuilt(subject){
+  const fort=subject==='Red Fort';
+  const tower='<path d="M-23 0V-102H-31V-118H-19V-136Q-15-150 0-159Q15-150 19-136V-118H31V-102H23V0Z"/>';
   return `<svg viewBox="0 0 720 400" aria-hidden="true">
-    <rect width="720" height="400" fill="${sky}"/>
-    <circle cx="${rose?135:530}" cy="100" r="64" fill="#ffcc73"/>
-    ${Array.from({length:12},(_,i)=>`<path d="${motif}" transform="translate(${60*i} 85) scale(1 ${2+i%3*.5})" fill="${ground}"/>`).join('')}
+    <title>${subject}</title>
+    <rect width="720" height="400" fill="${fort?'#923e52':'#24536a'}"/>
+    <circle cx="${fort?135:530}" cy="102" r="67" fill="#ffcc73"/>
+    ${fort?`<g fill="#f48d59"><rect y="214" width="720" height="186"/>
+      ${[70,270,450,650].map(x=>`<g transform="translate(${x} 263)">${tower}</g>`).join('')}
+      <path d="M288 294V140H432V294H389V215Q360 159 331 215V294Z"/>
+      <path d="M360 140V56l65 14-65 14" stroke="#ffe4ac" stroke-width="5"/></g>`:
+      `<g transform="translate(360 333)" fill="#c9ebd9" stroke="#438c8a" stroke-width="5">
+       ${[-66,-44,-22,0,22,44,66].map(a=>`<path transform="rotate(${a})" d="M0 0Q-99-98 0-257Q99-98 0 0"/>`).join('')}</g>`}
     <path d="M0 25H720M0 375H720" stroke="#f6d193" stroke-width="18" stroke-dasharray="18 12"/>
   </svg>`;
 }
@@ -90,10 +94,9 @@ function showQuilt(){
     <span>Delivered</span></div>`).join('')||'<p>No deliveries yet.</p>';
   const art=delhiQuilt(rows.length);
   $('#quiltProgress').innerHTML=`<div class="series">
-    <div class="upcoming far">${futureQuilt(false)}</div>
-    <div class="upcoming near">${futureQuilt(true)}</div>
+    <div class="upcoming far">${futureQuilt('Lotus Temple')}</div>
+    <div class="upcoming near">${futureQuilt('Red Fort')}</div>
     <div class="tapestry">${art}</div>
-    <div class="nextQuilts">Coming next &nbsp; Jaipur at dawn &nbsp; / &nbsp; Srinagar in winter</div>
   </div>
     <div class="milestone" aria-live="polite">
       <h2>Delhi after dark</h2>
