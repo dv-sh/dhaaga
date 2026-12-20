@@ -10,6 +10,8 @@ const places = [
 let previewSample;
 function icon(type) {
   const paths = {
+    bell: 'M5 10a7 7 0 1 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7 M10 21q2 2 4 0',
+    quiet: 'M3 3l18 18 M8 5a7 7 0 0 1 11 5v4 M5 9c0 6-2 6-2 8h14 M10 21q2 2 4 0',
     clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
     sync: 'M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5 M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5',
     out: 'M10 4H4v16h6 M10 12h11m-5-5 5 5-5 5',

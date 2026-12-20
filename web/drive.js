@@ -41,6 +41,7 @@ function say(message, error = false) {
   if (message) target.scrollIntoView({ block: 'nearest' });
 }
 async function api(action, body = {}) {
+  const requestToken = token;
   const response = await fetch((window.BLANKET_RUN_API_BASE || '') + '/api/drive', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -48,7 +49,7 @@ async function api(action, body = {}) {
   });
   const result = await response.json();
   if (!response.ok) {
-    if (response.status === 401 && token) signOut();
+    if (response.status === 401 && token && token === requestToken) signOut();
     throw Object.assign(Error(result.error || 'Could not save changes. Try again.'), {
       conflict: response.status === 409,
     });
@@ -63,6 +64,7 @@ function signOut() {
   $('#statusUpdate').replaceChildren();
   coords = null;
   data = null;
+  bookingAlerts.clear();
   tab = 'available';
   area = 'Saket';
   previewSample = undefined;
@@ -113,6 +115,7 @@ async function run(action, payload = {}, message = '') {
     dialog.close();
     dialog.replaceChildren();
     render();
+    bookingAlerts.update(action);
     say('');
     if (message && !(action === 'advance' && !payload.counts)) flash(message);
     markChange(action, payload);
@@ -317,6 +320,7 @@ function missingList(j) {
     : '';
 }
 function showItems(id) {
+  bookingAlerts.dismiss(id);
   const j = data.jobs.find((job) => job.id === id);
   if (!j) return;
   const volunteer = data.user.role === 'volunteer';
@@ -366,7 +370,7 @@ function centreTrip(j) {
           : j.status === 'awaiting'
             ? 'Please confirm delivery'
             : j.stop.arrival
-              ? 'Arrival around ' + j.stop.arrival + ' IST'
+              ? 'Arriving around ' + localTime(j.stop.arrival)
               : 'Call for arrival time';
   return `<div class="row tripDetails" data-record="${esc(j.id)}"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
  <div>${itemCount(j.lines)}${j.shortages.length ? '<small>Missing at pickup — ' + itemCount(j.shortages) + '</small>' : ''}</div>

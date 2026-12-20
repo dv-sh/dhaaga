@@ -917,3 +917,112 @@ html:not([data-appearance]) .live[data-phase='night'] {
   height: 17px;
   color: var(--thread);
 }
+
+.live #tools #bookingSound[hidden],
+#bookingAlert:empty {
+  display: none;
+}
+.live #bookingAlert {
+  position: fixed;
+  bottom: 26px;
+  right: 30px;
+  z-index: 45;
+  width: min(416px, 90vw);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow:
+    0 14px 42px var(--shade),
+    0 3px 8px var(--shade);
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.live .pingHead,
+.live .pingBody,
+.live .pingBody span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.live .pingHead {
+  background: var(--nav);
+  color: var(--navtext);
+  padding: 5px 8px 5px 20px;
+  font-weight: 750;
+  font-size: 19px;
+}
+.live .pingHead small {
+  color: inherit;
+  font-weight: 500;
+}
+.live .pingHead button {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font-size: 26px;
+}
+.live .pingHead button:hover {
+  background: #ffffff24;
+}
+.live .pingBody {
+  justify-content: space-between;
+  padding: 19px;
+}
+.live .pingBody strong {
+  display: block;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.live .pingBody span {
+  gap: 6px;
+  font-size: 15px;
+  margin-top: 6px;
+}
+.live .pingBody svg {
+  width: 17px;
+  height: 17px;
+}
+.live .pingBody button {
+  flex: none;
+  background: var(--accent);
+  color: var(--on);
+  border: 0;
+  border-radius: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+.live .pingBody button:hover {
+  filter: brightness(1.08);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live #bookingAlert:not(:empty) {
+    animation: bookingIn 0.28s ease-out;
+  }
+  .live .pingHead svg {
+    transform-origin: 50% 12%;
+    animation: ringBell 0.65s ease-out;
+  }
+}
+@keyframes bookingIn {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+@keyframes ringBell {
+  20% {
+    transform: rotate(20deg);
+  }
+  45% {
+    transform: rotate(-16deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}

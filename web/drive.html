@@ -16,6 +16,7 @@
     <script src="thread.js" defer></script>
     <script src="directory.js" defer></script>
     <script src="drive.js" defer></script>
+    <script src="bookings.js" defer></script>
     <script src="motion.js" defer></script>
     <link rel="stylesheet" href="appearance.css" />
     <script src="appearance.js"></script>
@@ -37,6 +38,7 @@
       >
       <div id="tabs" class="tabs"></div>
       <div id="tools">
+        <button id="bookingSound" type="button" hidden></button>
         <div id="syncSlot"></div>
         <div id="themeSlot"></div>
       </div>
@@ -44,6 +46,7 @@
     </header>
     <div id="toast" role="status"></div>
     <div id="statusUpdate" role="status"></div>
+    <aside id="bookingAlert" role="status" aria-live="polite" aria-atomic="true"></aside>
     <main>
       <section id="hero">
         <div>
