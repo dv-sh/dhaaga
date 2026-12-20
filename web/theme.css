@@ -1,0 +1,15 @@
+:is(.dhaaga,.desk){
+ --sky:#d0dedb;--base:#f1f4ee;--ink:#183f37;--muted:#435c56;--line:#b5c7be;
+ --accent:#155443;--on:#fff;--alert:#a4311c;--thread:#bc3d1c;--nav:#24433b;--navtext:#f6f8ec;
+ background:linear-gradient(180deg,var(--sky),var(--base) 76vh) fixed;
+ min-height:100vh;color:var(--ink)
+}
+:is(.dhaaga,.desk)[data-phase=dusk]{
+ --sky:#edab98;--base:#ffefe3;--ink:#4d2430;--muted:#67433f;--line:#c49682;
+ --accent:#7d3130;--alert:#89261b;--thread:#992815;--nav:#552f38;--navtext:#ffdfc3
+}
+:is(.dhaaga,.desk)[data-phase=night]{
+ color-scheme:dark;--sky:#34304d;--base:#171929;--ink:#fff1dc;--muted:#d2c5d5;
+ --line:#635975;--accent:#ffbd75;--on:#322032;--alert:#ffac91;--thread:#ff9978;
+ --nav:#141523;--navtext:#efdfd2
+}

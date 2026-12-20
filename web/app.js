@@ -145,6 +145,8 @@ function render() {
     else link.removeAttribute("aria-current");
   }
   const coordinator = view === "coordinator";
+  document.body.classList.toggle("desk", previewDesk && coordinator);
+  document.title = previewDesk && coordinator ? "Dhaaga | Coordinator" : "Blanket Run";
   const mine = view === "my-pickups";
   document.querySelector("#page-title").textContent = coordinator ? "Coordinator dashboard" : mine ? "My pickups" : "Volunteer pickups";
   document.querySelector("#page-description").textContent = coordinator
@@ -152,7 +154,7 @@ function render() {
     : mine ? "See where to collect each bundle and where to deliver it."
       : "Compare available routes and claim a pickup that works for you.";
   if (!state) return;
-  dashboard.innerHTML = coordinator ? renderCoordinator() : renderVolunteer(mine);
+  dashboard.innerHTML = coordinator ? (previewDesk ? renderDesk() : renderCoordinator()) : renderVolunteer(mine);
 }
 
 function renderCoordinator() {
@@ -501,9 +503,14 @@ async function renderPlan(criteria) {
   fields.getAnimations().forEach((animation) => animation.cancel());
   document.querySelector("#editor-title").textContent = "Suggested pickup plan";
   fields.innerHTML = `<p><strong>${escapeHtml(plan.shelter)}</strong></p>
-    <p><strong>${plan.trips.length} ${plan.trips.length === 1 ? "trip" : "trips"}, ${plan.minutes} min, ${plan.covered} units covered</strong></p>
-    <p>Nearest-first: ${plan.nearest.trips} ${plan.nearest.trips === 1 ? "trip" : "trips"} in ${plan.nearest.minutes} min.
-      ${saved > 0 ? `This plan saves <strong>${saved} minutes</strong>.` : ""}</p>
+    <p><strong>${plan.covered} of ${plan.covered + plan.shortages.reduce((sum,line)=>sum+line.quantity,0)} requested items covered</strong></p>
+    ${!previewDesk ? `<p>${plan.trips.length} ${plan.trips.length === 1 ? "trip" : "trips"} in ${plan.minutes} min</p>` : ""}
+    ${previewDesk && plan.trips.length ? `<div class="compare">
+      <div>Nearest first <b>${plan.nearest.trips} ${plan.nearest.trips===1?"stop":"stops"} / ${plan.nearest.minutes} min</b></div>
+      <div>Suggested <b>${plan.trips.length} ${plan.trips.length===1?"stop":"stops"} / ${plan.minutes} min</b></div>
+      <strong>${saved>0?saved+" volunteer-minutes saved":"Both plans take the same time."}</strong>
+    </div>` : `<p>Nearest-first: ${plan.nearest.trips} ${plan.nearest.trips === 1 ? "trip" : "trips"} in ${plan.nearest.minutes} min.
+      ${saved > 0 ? `This plan saves <strong>${saved} minutes</strong>.` : ""}</p>`}
     ${plan.trips.map((trip) => `<div class="entry"><div><strong>${escapeHtml(trip.location)}</strong>
       <span class="entry-note">${trip.lines.map(bundleLine).join(", ")}</span></div><span>${trip.minutes} min</span></div>`).join("")}
     ${plan.shortages.length ? `<p><strong class="urgent-word">Still needed</strong>: ${plan.shortages.map(bundleLine).join(", ")}</p>` : ""}
@@ -696,7 +703,9 @@ dashboard.addEventListener("click", (event) => {
     stock: createStock,
     request: createRequest,
     schedule: schedulePickup,
-    planner: planner,
+    planner: () => planner(button.dataset.shelter || ""),
+    section: () => selectDeskSection(id),
+    filter: () => selectDeskSection("pickups", id),
     "scheduler-demo": schedulerDemo,
     refresh: () => refreshBoard(button),
     revise: () => editPickup(action, id),

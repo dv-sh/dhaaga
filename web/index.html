@@ -6,6 +6,9 @@
   <title>Blanket Run</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js" defer></script>
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./desk.css">
+  <script src="./desk.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./badge-help.js" defer></script>
 </head>
@@ -20,6 +23,9 @@
         </svg>
         Blanket Run
       </a>
+      <a class="desk-brand" href="?desk"><svg viewBox="0 0 60 50" aria-hidden="true">
+ <g fill="none" stroke="#df4824" stroke-width="4" stroke-linecap="round">
+ <circle cx="23" cy="24" r="19"/><path d="M5 24Q19 11 38 13M7 32Q20 18 42 20M12 38Q22 26 41 27M19 42Q28 32 40 34M14 8l7 6M24 6l6 7M37 37Q43 48 57 37"/></g></svg>Dhaaga</a>
       <nav class="switch" aria-label="Dashboard view">
         <a href="./" data-view="coordinator" aria-current="page">Coordinator</a>
         <a href="?view=volunteer" data-view="volunteer">Volunteer</a>
@@ -33,6 +39,7 @@
           <h1 id="page-title" tabindex="-1">Coordinator dashboard</h1>
           <p id="page-description">Track donations, shelter requests and volunteer pickups.</p>
         </div>
+        <img class="desk-art" src="./delhi.svg#mist-still" alt="">
         <span class="top-note">Delhi winter donation drive</span>
       </div>
     </section>
