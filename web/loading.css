@@ -1,0 +1,57 @@
+.live .stitch {
+  display: block;
+  border-radius: 7px;
+  max-width: 100%;
+  background-color: color-mix(in srgb, var(--ink) 11%, transparent);
+  background-image:
+    linear-gradient(105deg,transparent 36%,color-mix(in srgb,var(--thread) 16%,transparent) 49%,transparent 62%),
+    repeating-linear-gradient(45deg,transparent 0 2px,color-mix(in srgb,var(--ink) 4%,transparent) 2px 3px),
+    repeating-linear-gradient(-45deg,transparent 0 2px,color-mix(in srgb,var(--base) 12%,transparent) 2px 3px);
+  background-size: 260% 100%,auto,auto;
+}
+.live #board:has(> .loom) > :not(.loom) { display:none !important }
+.live .loom { width:100%; pointer-events:none }
+.live .loomHead, .live .loomRow {
+  display:grid;
+  grid-template-columns: 1fr 16% 116px;
+  gap:24px;
+  align-items:center;
+  padding:24px 0;
+  border-bottom:1px solid var(--line);
+}
+.live .loomHead { display:flex; justify-content:space-between; padding:0 0 16px; margin-bottom:16px }
+.live .skein { display:grid; gap:12px }
+.live .loomDay { margin-top:32px }
+.live :is([data-view="centre"],[data-view="directory"]) .loomRow {padding:16px 0; grid-template-columns:1fr 34% 74px}
+.live [data-view="centre"] .skein .stitch:last-child {display:none}
+.live .loomTrip {
+  display:grid;
+  grid-template-columns:1fr 1.06fr;
+  background:var(--sheet);
+  border:1px solid var(--line);
+  border-radius:24px;
+}
+.live .loomTrip > div { padding:36px }
+.live .loomTrip .loomRow {grid-template-columns:1fr 15%}
+.live .loomTrip .loomRow > :last-child {display:none}
+.live .loomTrip .stitch:last-child {margin-top:12px}
+.live .loomPath {display:grid;align-content:center;gap:68px}
+.live .loomPath .skein {position:relative;padding-left:50px}
+.live .loomPath .skein::before {
+  content:'';position:absolute;left:0;top:0;width:24px;height:24px;
+  border-radius:50%;background:var(--sheet);border:2px dashed var(--thread);
+}
+.live .loomPath .skein:first-child::after {
+  content:'';position:absolute;left:13px;top:28px;height:calc(100% + 40px);
+  border-left:2px dashed var(--thread);opacity:.6;
+}
+.live .loom[data-view="preview"] .nearby > .stitch {margin:10px 0}
+.live button[data-working] {position:relative; text-indent:-9999px; overflow:hidden}
+.live button[data-working]::after {
+  content:attr(data-working);position:absolute;inset:0;display:grid;place-items:center;
+  text-indent:0; font-size: min(16px, 1em); background:none; transform:none; opacity:1;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .live .stitch {animation:weaveLoad 1.8s ease-in-out infinite}
+  @keyframes weaveLoad {from {background-position:140% 0,0 0,0 0} to {background-position:-40% 0,0 0,0 0}}
+}

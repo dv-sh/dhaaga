@@ -6,11 +6,12 @@ async function demoDirectory() {
  <select aria-label="Account type"><option value="">All roles</option>${Object.entries(roleLabels)
    .map(([role, name]) => '<option value="' + role + '">' + name + '</option>')
    .join('')}</select></div>
- <div id="directory">Loading…</div>`,
+ <div id="directory"></div>`,
   );
   const list = $('#directory'),
     query = dialog.querySelector('input'),
     role = dialog.querySelector('select');
+  const finish = loadingUI.wait(list, 'directory', 'Loading accounts');
   try {
     const accounts = await api('directory');
     function show() {
@@ -31,6 +32,8 @@ async function demoDirectory() {
     show();
   } catch (error) {
     list.textContent = error.message;
+  } finally {
+    finish();
   }
 }
 function routeSummary(r) {

@@ -66,8 +66,9 @@ function welcome() {
   const guest = $('#guest'),
     found = $('#found');
   const origin = wireOrigin(guest);
-  let version = 0;
+  let version = 0, cancelSearch;
   guest.oninput = () => {
+    cancelSearch?.();
     version++;
     previewSample = undefined;
     plan = {};
@@ -83,7 +84,15 @@ function welcome() {
     area = v.origin === 'device' ? area : v.origin;
     coords = origin.position();
     plan = { end: v.end };
-    found.textContent = 'Checking routes…';
+    cancelSearch?.();
+    found.replaceChildren();
+    const finishView = loadingUI.wait(found, 'preview', 'Finding pickups');
+    const finishButton = loadingUI.feedback(guest.querySelector('button.action'), 'preview');
+    cancelSearch = () => {
+      finishView();
+      finishButton();
+      cancelSearch = null;
+    };
     try {
       const res = await api('preview');
       if (version !== id || !guest.isConnected || token) return;
@@ -105,6 +114,8 @@ function welcome() {
         : `${icon('box')}<b>No trips on this route yet</b>`;
     } catch (error) {
       if (id === version) found.textContent = error.message;
+    } finally {
+      if (id === version) cancelSearch?.();
     }
   };
 }

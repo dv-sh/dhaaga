@@ -72,14 +72,28 @@ function signOut() {
   area = 'Saket';
   previewSample = undefined;
   sessionStorage.removeItem(tokenKey);
+  sessionStorage.removeItem(tokenKey + ":view");
   dialog.close();
   welcome();
 }
-async function run(action, payload = {}, message = '') {
+async function run(action, payload = {}, message = '', nextTab) {
   if (busy) return;
   busy = true;
   const active = document.activeElement;
-  active?.setAttribute('aria-busy', 'true');
+  const btn = active.closest('button') || active.closest('form')?.querySelector('button.action');
+  const finishButton = loadingUI.feedback(btn, action === 'board' && btn?.closest('#edit') ? 'preview' : action);
+  const opening = action === 'board' && !data;
+  const switching = nextTab && nextTab !== tab;
+  const view = nextTab === 'mine' ? 'history' : sessionStorage.getItem(tokenKey + ':view') || 'routes';
+  const oldHeading = [$('h1').textContent, $('#hero p').textContent];
+  function selectTab(name) {
+    for (const item of document.querySelectorAll('#tabs [data-do]'))
+      item.setAttribute('aria-pressed', item.dataset.do === name);
+  }
+  if (switching) selectTab(nextTab);
+  const finishView = opening || switching
+    ? loadingUI.wait(board, view, switching ? 'Loading trips' : 'Loading your dashboard')
+    : null;
   try {
     if (['login', 'register'].includes(action) && previewSample !== undefined)
       payload.previewSample = previewSample;
@@ -106,6 +120,7 @@ async function run(action, payload = {}, message = '') {
     );
     if (action === 'advance' && !payload.counts) tab = 'mine';
     data = result;
+    if (nextTab) tab = nextTab;
     $('#toast').replaceChildren();
 
     if (action === 'advance' && payload.counts) {
@@ -134,6 +149,14 @@ async function run(action, payload = {}, message = '') {
     }
     return true;
   } catch (error) {
+    if (opening && token) {
+      $('#tabs').replaceChildren();
+      heading('Couldn’t load your dashboard', 'Check your connection and try again.');
+      board.innerHTML = button('Try again', 'refresh') + button('Sign out', 'logout');
+    } else if (switching && token) {
+      heading(...oldHeading);
+      selectTab(tab);
+    }
     say(error.message, true);
     if (dialog.open && error.conflict) {
       $('#issue').insertAdjacentHTML('beforeend', button('Refresh board', 'refresh'));
@@ -141,7 +164,8 @@ async function run(action, payload = {}, message = '') {
     return false;
   } finally {
     busy = false;
-    active?.removeAttribute('aria-busy');
+    finishButton();
+    finishView?.();
   }
 }
 function credentials(create = false) {
@@ -437,6 +461,8 @@ function render() {
   stopGuard = undefined;
   const volunteer = data.user.role === 'volunteer';
   const booked = volunteer && data.jobs.some((j) => j.status === 'claimed');
+  // Store only the layout, never account or trip details.
+  sessionStorage.setItem(tokenKey + ':view', !volunteer ? 'centre' : booked ? 'trip' : 'routes');
   $('#tabs').innerHTML = volunteer
     ? `<button aria-pressed="${tab === 'available'}" data-do="available">${booked ? 'Current trip' : 'Find pickups'}</button>
     <button aria-pressed="${tab === 'mine'}" data-do="mine">Trip history</button>`
@@ -623,8 +649,7 @@ function locate(forCentre) {
   );
 }
 function navigate(next) {
-  tab = next;
-  run('board');
+  run('board', {}, '', next);
 }
 document.addEventListener('click', (event) => {
   const b =
