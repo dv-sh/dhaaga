@@ -58,24 +58,6 @@ nav{gap:12px;font-size:13px}
 .dhaaga #hero p{width:36%}
 .dhaaga .trip{gap:10px 7px}
 }
-@media(prefers-reduced-motion:reduce){
-}
-#badges:not([hidden]){
- display:grid;grid-template-columns:repeat(4,1fr);padding:36px 20px;margin-bottom:28px;
- border-radius:18px;outline:2px dashed #acc7ae99;outline-offset:-10px;
- background-color:#194839;color:#f5f5e9;
- background-image:repeating-linear-gradient(45deg,#0001 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,#fff1 0 1px,transparent 1px 4px);
-}
-#badges figure{margin:0;text-align:center;padding:0 12px}
-#badges svg{width:145px;filter:drop-shadow(0 5px 2px #082b24)}
-#badges .pattern svg{filter:grayscale(.68);opacity:.73}
-#badges b{display:block;color:inherit;font: bold 25px Georgia,serif;margin:12px 0 5px}
-#badges span{display:block;color:#d1e1d9;font-weight:650}
-#badges .earned span{color:#ffcd6e}
-#sample,#receipt button{font-weight:700;text-decoration:underline;text-underline-offset:4px}
-.dhaaga #art:has(#sample){width:auto}
-.dhaaga #hero:has(#sample){padding:38px 0}
-.dhaaga #hero:has(#sample) p{margin-top:12px}
 .record .cord{vertical-align:middle}
 #receipt{padding:12px 18px;background:#daefdf;border-radius:10px;margin-bottom:14px}
 #receipt button{margin-left:12px}

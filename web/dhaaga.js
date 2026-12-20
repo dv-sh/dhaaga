@@ -32,7 +32,7 @@ function renderDhaaga(all,shown,urgent){
   $('h1').innerHTML=mine?'My pickups':urgent?
     urgent+' shelter'+(urgent===1?' needs':'s need')+'<br>help today.':'Winter pickups';
   $('#hero p').textContent='Starting from '+area.value+', New Delhi';
-  $('#art').innerHTML='<img src="delhi.svg#scene" alt="">';
+  paintWinter();
   $('h2').textContent=shown.length+(mine?' claimed':' available')+(shown.length===1?' pickup':' pickups');
   const list=$('#list');
     list.innerHTML=shown.map(r=>`<button class="trip" data-id="${r.id}">
@@ -92,4 +92,17 @@ function openDhaaga(r){
     receipt.scrollIntoView({block:'nearest'});
   };
   if(!dialog.open)dialog.showModal();
+}
+
+let winterTime='auto';
+function paintWinter(){
+  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+  const phase=winterTime==='auto'?(hour>=18||hour<6?'night':hour>=16?'dusk':'mist'):winterTime;
+  $('#hero').dataset.phase=phase;
+  $('#art').innerHTML=`<img src="delhi.svg#${phase}" alt="">
+    <select id="light" aria-label="Delhi winter scene">
+    <option value="auto">Delhi time</option><option value="mist">Winter mist</option>
+    <option value="dusk">Sunset</option><option value="night">Nightfall</option></select>`;
+  $('#light').value=winterTime;
+  $('#light').onchange=e=>{winterTime=e.target.value;paintWinter();$('#light').focus()};
 }

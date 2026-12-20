@@ -1,9 +1,21 @@
 <svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 260">
+<g id="mist"/><g id="dusk"/><g id="night"/>
 <style>
-#yarn{display:none}
-#scene:target #yarn{display:inline}
+#night:target ~ .sun{display:none}
+#night:target ~ .skyline{fill:#775869}
+#night:target ~ .moon{display:inline}
+#mist:target ~ .sun{fill:#ffd79b}
+#dusk:target ~ .sun{fill:#f5783b}
+#mist:target ~ .haze,#dusk:target ~ .haze{display:inline}
+.moon,.haze{display:none}
 @media(prefers-reduced-motion:no-preference){
- #scene:target #yarn{animation:stitch 1.3s ease-out}
+ .haze{animation:drift 10s ease-in-out infinite alternate}
+ @keyframes drift{to{transform:translateX(34px)}}
+}
+#yarn{display:none}
+:target ~ #yarn{display:inline}
+@media(prefers-reduced-motion:no-preference){
+ :target ~ #yarn{animation:stitch 1.3s ease-out}
  @keyframes stitch{from{stroke-dashoffset:450}}
 }
 </style>
@@ -14,12 +26,15 @@
  <g id="wheel"><circle r="25" fill="#193333"/><circle r="14" fill="#fff2d9"/><circle r="7" fill="#b47c49"/></g>
  <filter id="noise"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
 </defs>
-<circle cx="418" cy="124" r="113" fill="#ffb633"/>
-<path d="M30 232v-50h40v-27h24v-8h11v8h17v30h46v-53h30v-19h7v19h24v43h32v-75h12v-8h13v8h15v76h54v-31h51v28h120v-56h29v25h34v90" fill="#ebc89e"/>
+<g class="moon" fill="#ffeab7"><path d="M458 17a42 42 0 1 0 45 60A44 44 0 0 1 458 17"/>
+<circle cx="308" cy="64" r="2"/><circle cx="197" cy="29" r="2"/><circle cx="520" cy="25" r="2"/><circle cx="571" cy="65" r="2"/></g>
+<circle class="sun" cx="418" cy="124" r="113" fill="#ffb633"/>
+<path class="skyline" d="M30 232v-50h40v-27h24v-8h11v8h17v30h46v-53h30v-19h7v19h24v43h32v-75h12v-8h13v8h15v76h54v-31h51v28h120v-56h29v25h34v90" fill="#ebc89e"/>
 <path d="M350 226v-23h12V97h-9V80h17V64h20V50h57v14h21v16h17v17h-10v106h12v23h-45v-82a24 24 0 00-48 0v82" fill="#c76638"/>
 <path d="M354 92h130m-115 8v96m99-96v96M391 58h55" fill="none" stroke="#963e27" stroke-width="5"/>
 <path d="M382 77h73" stroke="#ffcf8c" stroke-width="6"/>
 <path d="M194 60q12-3 18 6 1-11 15-14m69-21q9 0 13 6 3-10 12-10m180 18q10 0 14 7 6-12 16-11" stroke="#254139" fill="none" stroke-width="3"/>
+<path class="haze" d="M35 146H210M318 126H510M451 156H627M70 180H262" stroke="#fffefa" stroke-linecap="round" opacity=".55" stroke-width="12"/>
 <use href="#tree" transform="translate(103 206) scale(.72)"/><use href="#tree" transform="translate(555 185) scale(1.44)"/><use href="#tree" transform="translate(605 210) scale(.73)"/>
 <path d="M4 239q80-43 163-20l286 1q99-67 203 15l-116 9H94" fill="#174638"/>
 <ellipse cx="294" cy="241" rx="204" ry="6" fill="#112f29"/>

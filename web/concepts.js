@@ -32,7 +32,7 @@ function render(){
   document.title = (fourth?'Dhaaga':'Blanket Run')+' | Volunteer design previews';
   $('#journal').hidden = !fourth;
   if(!fourth) journal = false;
-  sample=false;
+  document.body.classList.toggle('journal',journal);
   $('#badges').hidden=!journal;
   document.querySelector('#receipt')?.remove();
   document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+theme));
@@ -97,3 +97,4 @@ $('#list').onclick=e=>{
   dialog.showModal();
 };
 switchTab(false);
+if(location.hash==='#dhaaga' && new URLSearchParams(location.search).has('community')) $('#journal').click();

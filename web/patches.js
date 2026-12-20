@@ -26,17 +26,29 @@ function embroidery([name,rule,test,color,edge,outline,icon],rows){
   </figure>`;
 }
 
-let sample=false;
-function showQuilt(){
-  const rows=sample?routes:[...delivered].map(id=>routes[id]);
-  const earned=stamps.filter(s=>s[2](rows)).length;
-  $('h1').textContent='My quilt';
-  $('#hero p').textContent=sample?'Sample quilt with four deliveries.':earned?earned+' of 4 badges earned in this preview.':'Your first delivery earns the First stitch badge.';
-  $('#art').innerHTML='<button id="sample">'+(sample?'Return to my quilt':'See a sample quilt')+'</button>';
-  $('#sample').onclick=()=>{sample=!sample;showQuilt();$('#sample').focus()};
-  $('h2').textContent='Delivery history';
-  $('#badges').innerHTML=stamps.map(s=>embroidery(s,rows)).join('');
-  $('#list').innerHTML=rows.map(r=>`<div class="record">${patch(r)}<div><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</div></div>`).join('') ||
-    '<p>Completed pickups will appear here.</p><button id="reset">Find pickups</button>';
-  if($('#reset')) $('#reset').onclick=()=>switchTab(false);
+function renderKeepsakes(rows){
+  const earned=stamps.filter(s=>s[2](rows));
+  // Only recommend badges achievable with one remaining pickup.
+  const close=stamps.filter(s=>!s[2](rows)&&routes.some(r=>!rows.includes(r)&&s[2]([...rows,r]))).slice(0,2);
+  $('h2').textContent='Your badges';
+  const icons=earned.map(s=>embroidery(s,rows)).join('');
+  $('#list').innerHTML=`<div class="shelf">
+    <div><h3>Earned (${earned.length})</h3><div class="pins">${icons||'Your earned badges will appear here.'}</div></div>
+    <div><h3>${close.length?'One delivery away':'Your progress'}</h3>
+      ${close.map(s=>`<div><strong>${s[0]}</strong> &nbsp; ${s[1]}</div>`).join('')||'All four badges earned.'}</div>
+    <button id="catalog">Browse all badges</button></div>
+    <h2>My deliveries</h2>
+    ${rows.map((r,i)=>`<button class="record" data-index="${i}">${patch(r)}<span><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</span><u>Read note</u></button>`).join('')||'<p>No deliveries yet.</p>'}`;
+  document.querySelectorAll('.record').forEach(b=>b.onclick=()=>{
+    const tile=document.querySelectorAll('.personal')[b.dataset.index];
+    tile.click();tile.focus();$('#badges').scrollIntoView({block:'center'});
+  });
+  $('#catalog').onclick=()=>{
+    dialog.classList.add('drawer');
+    dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="destination">Badge collection</h2><p>${earned.length} of ${stamps.length} earned</p>
+    <div class="catalog" tabindex="0">${stamps.map(s=>embroidery(s,rows)).join('')}</div>`;
+    dialog.addEventListener('close',()=>dialog.classList.remove('drawer'),{once:true});
+    dialog.showModal();
+  };
 }
