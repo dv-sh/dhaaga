@@ -342,3 +342,19 @@ test('profile changes persist, remain scoped and roll back invalid preferences',
   assert.equal((await dev()).centres.find((c) => c.id === 'saket').name, 'New desk');
   assert.equal((await dev()).user.preferences, undefined);
 });
+
+test('demo contacts can change mid-trip for volunteers and both centres', async () => {
+  const { demo } = fixture();
+  const dev = await demo('volunteer'), saket = await demo('saket'), green = await demo('green');
+  await dev('claim', (await dev()).offers[0]);
+  await dev('profile', { phone: '0000000081', alternate: '' });
+  const hours = { opens: '08:00', closes: '20:00', allDay: true };
+  for (const [account, id, phone] of [[saket, 'saket', '0000000082'], [green, 'green', '0000000083']]) {
+    const view = await account('profile', { ...hours, phone });
+    assert.equal(view.jobs[0].phone, '0000000081');
+    assert.equal(view.jobs[0].alternate, '');
+    await assert.rejects(account('profile', { ...hours, phone, alternate: phone }), { status: 400 });
+    await assert.rejects(account('profile', { ...hours, phone, alternate: '' }), { status: 400 });
+    assert.equal((await dev()).centres.find(c => c.id === id).phone, phone);
+  }
+});

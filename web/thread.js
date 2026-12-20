@@ -48,7 +48,7 @@ function settingsPanel() {
  ${field('Extra minutes', 'budget', pref.budget ?? 20, 'number', 'min="0" max="180"')}</div>`;
   form(
     'Account settings',
-    `<small>${u.demo ? 'Shared demo / Use fictional details' : esc(u.username)}</small>${name}${v ? (u.demo ? '' : mobile(u)) + defaults : details(u)}`,
+    `<small>${u.demo ? 'Shared demo / Use fictional numbers only' : esc(u.username)}</small>${name}${v ? mobile(u) + defaults : details(u)}`,
     (values) => {
       if (v) values.budget = Number(values.budget);
       run('profile', values, 'Settings saved');

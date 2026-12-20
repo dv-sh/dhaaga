@@ -25,11 +25,12 @@ function coordinates(value) {
   );
   return value;
 }
-function phones(input, optional = false) {
+function phones(input, optional = false, demo = false) {
   const phone = (n) => {
     const digits = String(n)
       .replace(/[ ()-]/g, '')
       .replace(/^(\+91|91)(?=\d{10}$)/, '');
+    if (demo && /^000000\d{4}$/.test(digits)) return digits;
     check(/^[6-9]\d{9}$/.test(digits), 'Enter a 10-digit Indian mobile number.');
     return digits;
   };
@@ -369,6 +370,10 @@ function acceptExtra(state, job, option, input) {
 }
 
 function mutate(state, user, action, input) {
+  // Demo profiles may keep their fictional numbers while editing just one field.
+  if (action === 'profile' && user.demo && ('phone' in input || 'alternate' in input)) {
+    Object.assign(user, phones({ ...driver(user), ...input }, user.role === 'volunteer', true));
+  }
   if (action === 'profile' && input.name !== undefined) user.name = text(input.name);
 
   if (user.role !== 'volunteer') {

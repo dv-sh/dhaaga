@@ -183,14 +183,10 @@ function details(u = {}) {
       field('Longitude', 'lon', u.coords?.[1], 'number', 'step="any" min="-180" max="180"') +
       '</div>' +
       button('Use this device’s location', 'locateCentre') +
-      field('Contact person', 'person', u.person) +
-      '<div class="pair">' +
-      field('Mobile', 'phone', u.phone, 'tel') +
-      field('Alternate mobile', 'alternate', u.alternate, 'tel') +
-      '</div>' +
-      '<small>Both numbers will be visible to volunteers before claiming. Use centre-approved numbers only.</small>';
+      field('Contact person', 'person', u.person);
   return (
     location +
+    mobile(u, true) +
     '<div class="pair">' +
     field('Opens (IST)', 'opens', u.opens || '08:00', 'time') +
     field('Closes (IST)', 'closes', u.closes || '20:00', 'time') +
@@ -199,13 +195,16 @@ function details(u = {}) {
     check('Allow 10 minutes for delayed handoffs on existing trips', 'grace', u.grace)
   );
 }
-function mobile(u = {}) {
-  return (
-    field('Mobile', 'phone', u.phone, 'tel') +
-    '<label>Alternate mobile (optional)<input name="alternate" type="tel" value="' +
-    esc(u.alternate) +
-    '"></label><small>Only centres on your assigned trip see these numbers during the handoff.</small>'
-  );
+function mobile(u = {}, centreAccount = false) {
+  const alternate = centreAccount
+    ? field('Alternate mobile', 'alternate', u.alternate, 'tel')
+    : `<label>Alternate mobile (optional)<input name="alternate" type="tel" value="${esc(u.alternate)}"></label>`;
+  const hint = u.demo
+    ? 'Sample numbers are visible to other demo users.'
+    : centreAccount
+      ? 'Volunteers can see both numbers before claiming.'
+      : 'Only centres on your assigned trip see these numbers during the handoff.';
+  return `<div class="pair">${field('Mobile', 'phone', u.phone, 'tel')}${alternate}</div><small>${hint}</small>`;
 }
 function register() {
   form(
