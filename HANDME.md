@@ -58,3 +58,6 @@ For the scheduler, click **Try sample plan → Preview plan**. The sample compar
 1. Deploy the SAM stack in an authorized AWS account. Set the frontend origin and API base URL, then verify the same claim, revision, and delivery flows against live AWS.
 2. Keep the development repository private as requested. The rules require a public repository for submission, so settle how to share it before submitting and check that any published history matches the event. The submission also requires a short writeup naming AI coding tools and a YouTube demo under three minutes that shows AWS in use.
 3. Update this file whenever behavior, key files, test commands, or deployment status changes. Keep the README focused on running and deploying the app. Record verified outcomes here with enough detail for the next agent to reproduce them.
+
+## Volunteer design previews
+Open /concepts.html#thread, #dispatch or #quilt on the local server. These are standalone design candidates pending selection. concepts.js uses four illustrative Delhi routes with 8 minutes handling. Filters, starting area and in-memory preview claims persist between designs until reload. No API writes or changes to the real volunteer workflow. The Delhi illustration is original SVG. Preserve existing app features when integrating a selected design.
