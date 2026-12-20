@@ -1,0 +1,169 @@
+#appearance {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  cursor: pointer;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 50%;
+  padding: 0;
+}
+#appearance:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+html[data-appearance='light'] body:is(.dhaaga, .desk, .dispatch, .thread, .quilt),
+html[data-appearance='light'] body {
+  color-scheme: light;
+  --sky: #d0dedb;
+  --base: #f1f4ee;
+  --ink: #183f37;
+  --muted: #435c56;
+  --line: #b5c7be;
+  --accent: #155443;
+  --on: #fff;
+  --alert: #a4311c;
+  --thread: #bc3d1c;
+  --nav: #24433b;
+  --navtext: #f6f8ec;
+}
+html[data-appearance='dark'] body:is(.dhaaga, .desk, .dispatch, .thread, .quilt),
+html[data-appearance='dark'] body {
+  color-scheme: dark;
+  --sky: #263c3d;
+  --base: #102324;
+  --ink: #f1f6eb;
+  --muted: #b8ccc5;
+  --line: #48635f;
+  --accent: #f7bd82;
+  --on: #312316;
+  --alert: #ffa58c;
+  --thread: #ff986e;
+  --nav: #203939;
+  --navtext: #fbf4e3;
+}
+html[data-appearance] body:not(.dhaaga, .desk) {
+  --bg: var(--base);
+  --paper: var(--base);
+  --deep: var(--base);
+  --surface-raised: color-mix(in srgb, var(--base), var(--ink) 5%);
+  --action: var(--accent);
+  --on-action: var(--on);
+  --control-line: var(--muted);
+  --action-edge: var(--accent);
+  --action-hover: color-mix(in srgb, var(--accent), var(--ink) 15%);
+  --danger: var(--alert);
+  --danger-edge: var(--alert);
+  --danger-surface: color-mix(in srgb, var(--base), var(--alert) 8%);
+  --success: var(--ink);
+  --success-surface: color-mix(in srgb, var(--accent) 12%, var(--base));
+  --focus: var(--thread);
+}
+html[data-appearance] body:is(.dhaaga, .desk) {
+  background: linear-gradient(180deg, var(--sky), var(--base) 76vh) fixed;
+  color: var(--ink);
+}
+.live #tabs {
+  gap: 16px;
+}
+.live header {
+  gap: 16px;
+}
+.live #tabs [data-do='refresh'] {
+  min-width: 96px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.live .synced {
+  background: var(--accent);
+  color: var(--on);
+}
+.live .journey {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.live .journey button,
+.live .row [data-do='receive'] {
+  margin-left: 12px;
+}
+.live .locations {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.live .bar h2 {
+  flex-shrink: 0;
+}
+.live .locations [data-do='journey'] {
+  color: var(--on);
+  background: var(--accent);
+}
+.live #counts {
+  border-top: 1px dashed var(--line);
+  padding-bottom: 12px;
+}
+.live #counts label {
+  grid-template-columns: 1fr 88px;
+}
+.live .row a {
+  display: inline;
+  height: auto;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.live .row small {
+  font-variant-numeric: tabular-nums;
+}
+.live #onward:not(:empty) {
+  color: var(--muted);
+  margin: 8px 0;
+}
+.live dialog #received {
+  margin: 16px 0;
+}
+.live .routeRow span strong {
+  display: block;
+  margin-top: 6px;
+}
+.live .row [data-do='receive'] {
+  display: block;
+  margin: 8px 0;
+}
+.live #counts h3 {
+  margin-bottom: 4px;
+}
+.live #counts input {
+  font-variant-numeric: tabular-nums;
+}
+.live #commit {
+  padding-bottom: 12px;
+}
+.live .row em,
+.live .routeRow em,
+.live dialog em {
+  color: var(--alert);
+}
+.live #tabs button {
+  white-space: nowrap;
+}
+.live .bar {
+  flex-wrap: wrap;
+}
+.live .row small a {
+  color: inherit;
+}
+@media (max-width: 1160px) {
+  .live #tabs {
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .live header {
+    height: auto;
+    min-height: 82px;
+  }
+  .live .locations {
+    justify-content: flex-start;
+  }
+}

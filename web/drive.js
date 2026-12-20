@@ -7,6 +7,8 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+let plan = {},
+  refreshTimer;
 let token = sessionStorage.getItem('driveToken'),
   data,
   area = 'Saket',
@@ -42,7 +44,7 @@ async function api(action, body = {}) {
   const response = await fetch((window.BLANKET_RUN_API_BASE || '') + '/api/drive', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: JSON.stringify({ action, area, ...(coords ? { coords } : {}), ...body }),
+    body: JSON.stringify({ action, area, plan, ...(coords ? { coords } : {}), ...body }),
   });
   const result = await response.json();
   if (!response.ok) {
@@ -55,6 +57,8 @@ async function api(action, body = {}) {
 }
 function signOut() {
   token = null;
+  plan = {};
+  $('#notice').replaceChildren();
   coords = null;
   data = null;
   tab = 'available';
@@ -80,6 +84,16 @@ async function run(action, payload = {}, message = '') {
       result = await api('board');
     }
     data = result;
+    if (action === 'advance' && payload.counts) {
+      const job = data.jobs.find((j) => j.id === payload.id);
+      if (!job) {
+        tab = 'available';
+        message = 'No items collected. Demand reopened. Check available routes for another source.';
+      } else if (job.replacement)
+        message = 'Shortage recorded. Your next stop has replacements. Open your trip to add them.';
+      else if (job.shortages?.length && job.option)
+        message = 'Shortage recorded. Review the optional stop for available supplies.';
+    }
     dialog.close();
     dialog.replaceChildren();
     render();
@@ -167,17 +181,26 @@ function details(u = {}) {
     check('Allow 10 minutes for delayed handoffs on existing trips', 'grace', u.grace)
   );
 }
+function mobile(u = {}) {
+  return (
+    field('Mobile', 'phone', u.phone, 'tel') +
+    '<label>Alternate mobile (optional)<input name="alternate" type="tel" value="' +
+    esc(u.alternate) +
+    '"></label><small>Only centres on your assigned trip see these numbers during the handoff.</small>'
+  );
+}
 function register() {
   form(
     'Join the drive',
     `<label>Account type<select name="role" id="role"><option value="volunteer">Volunteer</option>
     <option value="collection">Collection centre</option><option value="shelter">Donation centre</option></select></label>
     ${field('Your name or centre name', 'name')}${credentials(true)}<small>Use at least ten characters. Registered accounts share a separate drive from sample accounts.</small>
-    <div id="details"></div>`,
+    <div id="details">${mobile()}</div>`,
     (values) => run('register', values, 'Account created.'),
     'Register',
   );
-  $('#role').onchange = (e) => ($('#details').innerHTML = e.target.value === 'volunteer' ? '' : details());
+  $('#role').onchange = (e) =>
+    ($('#details').innerHTML = e.target.value === 'volunteer' ? mobile() : details());
 }
 const supply = () => data.user.role === 'collection';
 function editLine(row) {
@@ -199,7 +222,10 @@ function editLine(row) {
         'number',
         `min="${row ? 0 : 1}" max="100000"`,
       ) +
-      (supply() ? '' : check('High priority', 'priority', row?.priority)),
+      (supply()
+        ? ''
+        : check('High priority', 'priority', row?.priority) +
+          `<label>Deliver by (optional, Delhi time)<input type="datetime-local" name="deadline" value="${esc(row?.deadline)}"></label><small>Extend an expired deadline to reopen matching.</small>`),
     (values) =>
       run(
         'inventory',
@@ -219,14 +245,38 @@ function editLine(row) {
       $('#age select').disabled = $('#age').hidden;
     };
 }
+function deadline(l) {
+  return l.deadline ? '<small>Due ' + esc(l.deadline.replace('T', ' at ')) + ' IST</small>' : '';
+}
 function lineText(l) {
   return esc(l.item) + (l.size ? ' (' + esc(l.size) + ')' : '');
 }
 const lines = (items) =>
   items
-    .map((l) => l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>High priority</em>' : ''))
+    .map(
+      (l) => l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>High priority</em>' : '') + deadline(l),
+    )
     .join(', ');
 const hours = (c) => (c.allDay ? 'Open all day' : c.opens + '–' + c.closes + ' IST');
+function centreTrip(j) {
+  const tel = (n) => (data.user.demo ? esc(n) : '<a href="tel:+91' + esc(n) + '">+91 ' + esc(n) + '</a>');
+  const verified = j.status === 'delivered';
+  const stamp =
+    j.status === 'short'
+      ? 'No items collected'
+      : verified
+        ? 'Confirmed ' + new Date(j.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+        : j.collected
+          ? 'Collected'
+          : j.status === 'awaiting'
+            ? 'Awaiting your confirmation'
+            : j.stop.arrival
+              ? 'ETA ' + j.stop.arrival + ' IST'
+              : 'Call to confirm ETA';
+  return `<div class="row"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
+ <div>${lines(j.lines) || 'Nothing collected'}${j.shortages.length ? '<small>Short at pickup — ' + lines(j.shortages) + '</small>' : ''}</div>
+ <div>${stamp}${!supply() && j.status === 'awaiting' ? button('Review receipt', 'receive', j.id) : ''}</div></div>`;
+}
 function centreBoard() {
   const u = data.user;
   heading(u.name, (supply() ? 'Collection centre' : 'Donation centre') + ' / ' + hours(u));
@@ -237,14 +287,29 @@ function centreBoard() {
         .map(
           (
             r,
-          ) => `<div class="row"><div><b>${lineText(r)}</b> ${r.priority ? '<em>High priority</em>' : ''}</div>
+          ) => `<div class="row"><div><b>${lineText(r)}</b> ${r.priority ? '<em>High priority</em>' : ''}${deadline(r)}</div>
     <span>${supply() ? r.available + ' available' : r.needed + ' needed / ' + r.reserved + ' reserved / ' + r.delivered + ' received'}</span>
     ${button('Edit', 'edit', r.id)}</div>`,
         )
         .join('') || '<p>Add your first item to start matching deliveries.</p>'
     }
     <h2 class="upcomingTitle">${supply() ? 'Scheduled collections' : 'Incoming deliveries'}</h2>
-    ${data.jobs.map((j) => `<div class="row"><b>${esc(j.volunteer)}</b><span>${lines(j.lines)}</span><span>${j.collected ? 'Collected' : 'Expected ' + (j.stop.arrival || 'after coordination')}</span></div>`).join('') || '<p>No volunteers assigned yet.</p>'}`;
+    ${
+      data.jobs
+        .filter((j) => j.status !== 'delivered')
+        .map(centreTrip)
+        .join('') || '<p>No volunteers assigned yet.</p>'
+    }
+    ${
+      data.jobs.some((j) => j.status === 'delivered')
+        ? '<h2 class="upcomingTitle">Confirmed receipts</h2>' +
+          data.jobs
+            .filter((j) => j.status === 'delivered')
+            .reverse()
+            .map(centreTrip)
+            .join('')
+        : ''
+    }`;
 }
 function render() {
   const volunteer = data.user.role === 'volunteer';
@@ -253,6 +318,7 @@ function render() {
       ? `<button aria-pressed="${tab === 'available'}" data-do="available">Find pickups</button>
     <button aria-pressed="${tab === 'mine'}" data-do="mine">My pickups (${data.jobs.filter((j) => j.status === 'claimed').length})</button>`
       : '') +
+    (volunteer && !data.user.demo ? button('My contact', 'mobile') : '') +
     button('Refresh', 'refresh') +
     button('Sign out', 'logout');
   if (volunteer) volunteerBoard();
@@ -263,22 +329,73 @@ const centre = (id) => data.centres.find((c) => c.id === id);
 function title(r) {
   return esc(centre(r.from).name) + ' <span class="threadMark">→</span> ' + esc(centre(r.to).name);
 }
+function journey() {
+  const places = [
+    'Connaught Place',
+    'Green Park',
+    'IIT Delhi',
+    'Kalkaji',
+    'Hauz Khas',
+    'Lajpat Nagar',
+    'Saket',
+  ];
+  form(
+    'Deliver on my way',
+    `<p>From ${coords ? 'your device location' : area}. Compare your regular journey with a pickup and handoff along the way.</p>
+ <label>Where are you going?<select name="end"><option value="">No onward destination</option>${places.map((p) => '<option ' + (plan.end === p ? 'selected' : '') + '>' + p + '</option>').join('')}</select></label>
+ <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
+ <div id="budget">${field('Extra minutes I can spare', 'budget', plan.budget ?? 20, 'number', 'min="0" max="180"')}</div>
+ <small>Estimates include waiting and handoffs. Select no destination to see all pickups.</small>`,
+    async (v) => {
+      const prev = plan;
+      plan = { ...v, budget: Number(v.budget) };
+      if (!(await run('board'))) plan = prev;
+    },
+    'Find matching trips',
+  );
+  const end = $('[name=end]');
+  $('[name=mode]').value = plan.mode || 'motor';
+  end.onchange = () => ($('#budget').hidden = !end.value);
+  end.onchange();
+}
 function volunteerBoard() {
   const mine = tab === 'mine';
+  const active = data.jobs.find((j) => j.status === 'claimed');
   const rows = mine ? data.jobs.filter((r) => r.status === 'claimed') : data.offers;
   heading(
     mine ? 'My pickups' : 'Deliver winter supplies',
     escName() + ' / ' + (coords ? 'Using your location' : 'Starting from ' + area),
   );
   const controls = `<div class="locations">${['Saket', 'Hauz Khas', 'Lajpat Nagar'].map((a) => button(a, 'area', a)).join(' ')}
-    ${button(coords ? 'Update GPS' : 'Use my location', 'gps')}</div>`;
+    ${mine ? '' : button(plan.end ? 'Edit journey' : 'Deliver on my way', 'journey')}${button(coords ? 'Update GPS' : 'Use my location', 'gps')}</div>`;
   board.innerHTML = `<div class="bar"><h2>${mine ? 'Your itinerary' : 'Available routes'}</h2>${controls}</div>
+    ${!mine && plan.end ? `<div class="journey">Going to <b>${esc(plan.end)}</b> with up to ${plan.budget} extra minutes. ${button('Clear journey', 'clear')}</div>` : ''}
+    ${active && !mine ? '<div class="journey">Finish or release your current trip before claiming another. ' + button('View my pickup', 'mine') + '</div>' : ''}
+    ${active?.overdue ? '<p class="error">Still heading to pickup? Contact the centre if delayed, or release the trip if you can’t go.</p>' : ''}
+    ${
+      mine
+        ? data.jobs
+            .filter((j) => j.status === 'awaiting')
+            .map(
+              (j) =>
+                '<div class="row"><b>' +
+                title(j) +
+                '</b><span>' +
+                lines(j.lines) +
+                '</span><span>Waiting for centre confirmation</span></div>',
+            )
+            .join('')
+        : ''
+    }
     <p class="sub">Delhi time. Estimates include handling and any wait. ${coords ? 'Location is shared with this server for estimates and isn’t saved. Choose an area to stop using GPS.' : 'Location is optional and used to estimate the first leg.'}</p>
     ${
       rows
         .map(
           (r, i) => `<button class="routeRow" data-do="route" data-id="${i}">
-      <span><b>${title(r)}</b><span>${lines(r.lines)}</span>
+      <span><b>${title(r)}</b><span>${lines(r.lines)}</span>${r.replacement ? '<strong>Replacement stock available at your next stop</strong>' : ''}
+      ${r.journey?.end ? `<strong>+${r.journey.added + (r.via ? r.minutes - r.directMinutes : 0)} min on your way to ${esc(r.journey.end)}</strong>` : ''}
+      ${r.shortages?.length ? '<span>Short at pickup — ' + lines(r.shortages) + '</span>' : ''}
+      ${r.late ? '<em>Deadline at risk. Call the centre.</em>' : ''}
       ${mine ? `<strong>Next stop: ${esc(centre(r.stops[r.step].id).name)}</strong>` : ''}
       ${r.via ? `<span>Via ${esc(centre(r.via).name)}</span>` : r.option ? `<span class="addition">Optional stop at ${esc(centre(r.option.via).name)} (+${r.option.extra} min)</span>` : ''}</span>
       <span><b>${r.remaining ?? r.minutes} min</b><small>${mine ? (r.callFirst ? 'Check hours' : 'Estimated left') : 'Estimated trip'}</small></span>
@@ -287,7 +404,7 @@ function volunteerBoard() {
         .join('') ||
       (mine
         ? '<p>No active trips.</p>' + button('Find pickups', 'available')
-        : '<p>No matching route fits the current opening hours and available stock. Try refreshing later.</p>')
+        : '<p>No trips fit these hours, deadlines and journey limits. Try changing your starting point or journey.</p>')
     }
     ${
       mine
@@ -296,7 +413,7 @@ function volunteerBoard() {
             .filter((r) => r.status === 'delivered')
             .map(
               (r) =>
-                `<div class="row"><b>${title(r)}</b><span>${lines(r.lines)}</span><span>Delivered</span></div>`,
+                `<div class="row"><b>${title(r)}</b><span>${lines(r.lines)}</span>${r.replacement ? '<strong>Replacement stock available at your next stop</strong>' : ''}<span>Delivered</span></div>`,
             )
             .join('')
         : ''
@@ -335,7 +452,8 @@ function routeDetails(r) {
     owned ? 'Your next stop' : 'Review your trip',
     `
     ${r.callFirst ? '<p class="error">A handoff may fall outside opening hours. Call ahead before continuing.</p>' : ''}
-    <p id="estimate"></p>
+    <p id="estimate"></p><p id="onward"></p>
+    ${r.late ? '<em>Deadline at risk. Call the centre.</em>' : ''}
     ${
       option
         ? `<section class="detour"><h3>Can you make one more stop?</h3>
@@ -345,11 +463,33 @@ function routeDetails(r) {
       <div id="extraContact">${contacts(centre(option.via))}</div></section>`
         : ''
     }
+    ${r.replacement ? `<section class="detour"><h3>Your next stop has replacement stock</h3><p>${lines(r.replacement.lines)} available at ${esc(centre(r.via).name)}.</p>${button('Add replacements', 'replace', r.id)}</section>` : ''}
     <ol id="stops"></ol>
+    ${
+      owned && !delivering
+        ? `<section id="counts"><h3>How many did you collect?</h3><small>Reduce the count if supplies are missing. We’ll reopen unmet demand and check other centres.</small>${r.lines
+            .filter((l) => l.site === r.stops[r.step].id)
+            .map((l) => field(lineText(l), 'count', l.quantity, 'number', 'min="0" max="' + l.quantity + '"'))
+            .join('')}</section>`
+        : ''
+    }
     <div id="commit"></div>`,
   );
   function update() {
     const include = $('#extra')?.checked;
+    if ($('#counts')) $('#counts').hidden = !!include;
+    if (r.journey?.end) {
+      const total = r.minutes + r.journey.onward + (include ? option.extra : 0);
+      $('#onward').textContent =
+        r.journey.end +
+        ' in ' +
+        total +
+        ' min including the delivery, compared with ' +
+        r.journey.normal +
+        ' min direct. The last leg takes ' +
+        r.journey.onward +
+        ' min.';
+    }
     if (option) $('#extraContact').hidden = include;
     const stops = include ? [...r.stops.slice(0, r.step || 0), ...option.stops] : r.stops;
     $('#estimate').textContent =
@@ -360,6 +500,10 @@ function routeDetails(r) {
       ' stops / Delhi time';
     $('#stops').innerHTML = itinerary(stops, include ? [...r.lines, ...option.lines] : r.lines, r.step || 0);
     if (!owned) {
+      if (data.jobs.some((j) => j.status === 'claimed')) {
+        $('#commit').innerHTML = button('Continue current trip', 'mine');
+        return;
+      }
       $('#commit').innerHTML =
         '<button class="action">Claim ' + (include ? 'with extra stop' : 'direct trip') + '</button>';
       $('#commit button').onclick = async () => {
@@ -392,12 +536,23 @@ function routeDetails(r) {
     const advance = () =>
       run(
         'advance',
-        { ...identity, stop: r.stops[r.step].id },
-        delivering ? 'Delivery recorded. Thank you!' : 'Collection recorded. Your next stop is ready.',
+        {
+          ...identity,
+          signature: r.collectionSignature,
+          stop: r.stops[r.step].id,
+          counts: delivering
+            ? undefined
+            : Array.from(document.querySelectorAll('#counts input'), (el) =>
+                el.value === '' ? -1 : Number(el.value),
+              ),
+        },
+        delivering
+          ? 'Handoff recorded. Waiting for the centre to confirm receipt.'
+          : 'Collection saved. Any missing items are open for matching again.',
       );
     if (delivering) {
       $('#commit').innerHTML =
-        '<button class="guard slide" aria-label="Slide to deliver or hold Space"><span class="slideText">Slide to deliver</span><span class="handle">→</span></button><button class="guard alternate">Or hold to deliver</button>';
+        '<button class="guard slide" aria-label="Slide to report handoff or hold Space"><span class="slideText">Slide to report handoff</span><span class="handle">→</span></button><button class="guard alternate">Or hold to report handoff</button>';
       guardPickup($('.slide'), advance, true);
       guardPickup($('.alternate'), advance);
     } else {
@@ -459,10 +614,42 @@ document.addEventListener('click', (event) => {
   if (!b || busy) return;
   const id = b.dataset.id;
   const actions = {
+    replace: () =>
+      run(
+        'replace',
+        { id, step: 1, signature: data.jobs.find((j) => j.id === id).replacement.signature },
+        'Replacements reserved. Check your updated collection list.',
+      ),
     register,
+    journey,
+    clear: () => {
+      plan = {};
+      run('board');
+    },
+    mobile: () => form('My contact', mobile(data.user), (values) => run('profile', values, 'Contact saved.')),
+    receive: () => {
+      const j = data.jobs.find((j) => j.id === id);
+      modal(
+        'Check the handoff',
+        `<p>From ${esc(j.volunteer)}</p><p>${lines(j.lines)}</p><p>Confirm only if every quantity matches. If anything is missing, contact the volunteer first.</p><button class="action" id="received">Confirm receipt</button>`,
+      );
+      $('#received').onclick = () => run('receive', { id }, 'Receipt confirmed. Inventory updated.');
+    },
     demo: () => run('demo', { id }),
     logout: () => run('logout'),
-    refresh: () => run('board', {}, 'Updated.'),
+    refresh: async () => {
+      if (await run('board')) {
+        const b = $('[data-do=refresh]');
+        b.textContent = 'Synced';
+        b.classList.add('synced');
+        b.setAttribute('aria-live', 'polite');
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          b.textContent = 'Refresh';
+          b.classList.remove('synced');
+        }, 2500);
+      }
+    },
     profile: () =>
       form('Centre details', details(data.user), (values) => run('profile', values, 'Centre updated.')),
     add: () => editLine(),
@@ -483,6 +670,15 @@ window.addEventListener('DOMContentLoaded', () => {
   if (token) run('board');
   else welcome();
   setInterval(() => {
+    if (
+      !busy &&
+      data &&
+      !dialog.open &&
+      data.jobs.some(
+        (j) => j.status === 'claimed' && !j.step && Date.now() - j.claimedAt >= 600000 && !j.overdue,
+      )
+    )
+      run('board');
     phase();
     drawScene(document.body.dataset.phase);
   }, 60000);

@@ -5,20 +5,33 @@ const areas = {
   'Hauz Khas': [28.5494, 77.2001],
   'Lajpat Nagar': [28.5677, 77.2433],
 };
+const destinations = {
+  ...areas,
+  'Connaught Place': [28.6328, 77.2197],
+  'IIT Delhi': [28.545, 77.1926],
+  'Green Park': [28.558, 77.207],
+  Kalkaji: [28.539, 77.259],
+};
+const speeds = { walk: 5, cycle: 14, motor: 20 };
+function fits(lines, minutes, buffer = 0) {
+  return lines.every(
+    (l) => !l.deadline || Date.parse(l.deadline + '+05:30') >= Date.now() + (minutes + buffer) * 60000,
+  );
+}
 const minute = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 const clock = (value) =>
   [Math.floor(value / 60) % 24, value % 60].map((n) => String(n).padStart(2, '0')).join(':');
 const delhiNow = () => (Math.floor(Date.now() / 60000) + 330) % 1440;
 const MAX_WAIT = 10,
   MAX_EXTRA = 15;
-function travel(a, b) {
+function travel(a, b, mode = 'motor') {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a[0] - b[0]) * rad) / 2) ** 2 +
     Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(((a[1] - b[1]) * rad) / 2) ** 2;
   const km = 12742 * Math.asin(Math.sqrt(Math.min(h, 1)));
-  // Straight-line distance with road allowance, assumed average speed 20 km/h.
-  return Math.max(1, Math.ceil(km * 1.3 * 3));
+  // Straight-line distance with road allowance, mode-specific average speed.
+  return Math.max(1, Math.ceil((km * 1.3 * 60) / speeds[mode]));
 }
 
 function visit(site, arrival, service, late = false) {
@@ -36,12 +49,12 @@ function visit(site, arrival, service, late = false) {
   return null;
 }
 
-function timeline(origin, sites, now, late = false) {
+function timeline(origin, sites, now, late = false, mode = 'motor') {
   let at = now,
     prev = origin;
   const stops = [];
   for (const site of sites) {
-    const ride = travel(prev, site.coords);
+    const ride = travel(prev, site.coords, mode);
     const arrival = at + ride,
       service = site.role === 'collection' ? 5 : 3;
     const window = visit(site, arrival, service, late);
@@ -82,6 +95,7 @@ function pack(state, site, shelter, base = []) {
         item: req.item,
         size: req.size || '',
         priority: req.priority,
+        deadline: req.deadline,
         quantity,
       });
       need -= quantity;
@@ -97,20 +111,36 @@ function score(lines) {
   };
 }
 
-function detour(state, sites, origin, first, shelter, base, now, alreadyCollected = false) {
+function detour(
+  state,
+  sites,
+  origin,
+  first,
+  shelter,
+  base,
+  now,
+  alreadyCollected = false,
+  plan = {},
+  reserved = [],
+) {
   const before = alreadyCollected ? [] : [first];
-  const direct = timeline(origin, [...before, shelter], now);
+  const direct = timeline(origin, [...before, shelter], now, false, plan.mode);
   if (!direct) return null;
   const choices = [];
   for (const other of sites) {
     if (other.id === first.id) continue;
-    const route = timeline(origin, [...before, other, shelter], now);
+    const route = timeline(origin, [...before, other, shelter], now, false, plan.mode);
     if (!route || route.minutes - direct.minutes > MAX_EXTRA) continue;
     const lines = pack(state, other, shelter, base);
-    if (!lines.length) continue;
+    if (
+      !lines.length ||
+      !fits([...base, ...reserved, ...lines], route.minutes, 5) ||
+      extraOverBudget(route.minutes - direct.minutes, plan)
+    )
+      continue;
     const extra = route.minutes - direct.minutes;
     // Counterfactual for this exact load, assuming another volunteer at the same origin.
-    const separate = alreadyCollected ? null : timeline(origin, [other, shelter], now);
+    const separate = alreadyCollected ? null : timeline(origin, [other, shelter], now, false, plan.mode);
     const saved = separate ? separate.minutes - extra : 0;
     choices.push({ ...route, lines, extra, saved, via: other.id, ...score(lines) });
   }
@@ -124,27 +154,42 @@ function detour(state, sites, origin, first, shelter, base, now, alreadyCollecte
   );
 }
 
-function offers(state, centres, origin, now) {
+function extraOverBudget(extra, plan) {
+  return plan.end && plan.added + extra > plan.budget;
+}
+function offers(state, centres, origin, now, plan = {}) {
   const sources = centres.filter((c) => c.role === 'collection');
   const result = [];
   for (const shelter of centres.filter((c) => c.role === 'shelter')) {
     for (const site of sources) {
       const lines = pack(state, site, shelter);
       if (!lines.length) continue;
-      const route = timeline(origin, [site, shelter], now);
+      const route = timeline(origin, [site, shelter], now, false, plan.mode);
       if (!route) continue;
+      const onward = plan.end ? travel(shelter.coords, destinations[plan.end], plan.mode) : 0;
+      const normal = plan.end ? travel(origin, destinations[plan.end], plan.mode) : 0;
+      const added = route.minutes + onward - normal;
+      if (plan.end && added > plan.budget) continue;
+      const feasible = lines.filter((l) => fits([l], route.minutes));
+      if (!feasible.length) continue;
+      const journey = { ...plan, added, normal, onward };
       result.push({
         ...route,
         from: site.id,
         to: shelter.id,
-        lines,
-        ...score(lines),
-        option: detour(state, sources, origin, site, shelter, lines, now),
+        lines: feasible,
+        journey,
+        ...score(feasible),
+        option: detour(state, sources, origin, site, shelter, feasible, now, false, journey),
       });
     }
   }
   return result.sort(
-    (a, b) => Number(b.urgent > 0) - Number(a.urgent > 0) || a.minutes - b.minutes || b.units - a.units,
+    (a, b) =>
+      Number(b.urgent > 0) - Number(a.urgent > 0) ||
+      a.journey.added - b.journey.added ||
+      a.minutes - b.minutes ||
+      b.units - a.units,
   );
 }
-module.exports = { areas, offers, delhiNow, timeline, detour, visit };
+module.exports = { destinations, speeds, fits, areas, offers, delhiNow, timeline, detour, visit };

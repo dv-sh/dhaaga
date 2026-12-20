@@ -15,6 +15,19 @@ The last option adds six minutes for Dev. It saves an estimated 18 volunteer min
 
 Claiming the direct trip leaves the second collection free for someone else. After claiming, look in **My pickups**. A new offer can appear when you refresh, even after you collect the jackets. You can skip an accepted extra stop after the first collection and before collecting the extra items. Only those extra items return to availability. Try a separate browser tab as Tara or Green Park and refresh to see which items remain.
 
+## Deliver on my way
+
+From Saket choose **Deliver on my way**, Connaught Place, car or scooter. Direct travel takes an estimated 48 minutes. Green Park adds nine minutes (24 to complete the delivery plus 33 onward). At a ten-minute limit the Malviya Nagar addition disappears. At 15 minutes the complete 63-minute journey fits. The budget includes handoffs, waiting and onward travel. Destination choices are seven sample Delhi areas. The trip stores the chosen destination area and estimated durations. Device coordinates are transient.
+
+Set **Deliver by** on a receiving centre request in Delhi time. A direct handoff must finish before or at that time. Optional insertions must leave at least five minutes on all included deadlines. A later change can flag an active trip as at risk. An expired line stays visible to the centre for extension. Routing uses planned travel, not measured delay since departure.
+
+## Custody and exceptions
+
+- Each registered volunteer needs a primary mobile and can add a different alternate. Participating centres see contacts during active and pending handoffs, along with their scheduled ETA. Pickup confirmations recalculate future arrival times. Refresh the other tab to see changes.
+- All trips start now, so one active claim is allowed. The dashboard prompts after ten minutes without a first pickup. The reminder is in-app only. There is no unattended cancellation or expiry. Release is possible before collection.
+- Edit each count before confirming collection. A shortage removes phantom stock and reopens unmet demand in the same write. Collect zero across the entire trip and it closes without delivery. A direct trip can suggest a replacement stop. If a second stop is already scheduled, matching stock there can be added explicitly. Try adding two adult jackets at Malviya Nagar after claiming both stops, then collect three of five at Saket. No third stop is inserted.
+- Slide to report a handoff. Supplies stay reserved until the assigned donation centre reviews the list and confirms it. The volunteer may take another trip while awaiting receipt. The centre can leave a mismatch pending and call the volunteer. Formal disputes and partial receipt adjustments remain open work.
+
 ## What the original coordinator planned
 
 The public coordinator at /?desk uses [scheduler.js](app/scheduler.js) and [workflow.js](app/workflow.js). It answers “Which collection points should we send volunteers to for this shelter?” The account pilot answers “Which useful trip can I take from here now?” These use separate records. A coordinator booking does not appear in the pilot.
@@ -32,28 +45,18 @@ For example, imagine two small points five and six minutes from a shelter with c
 [Routing](app/routing.js) works with [accounts, reservations and trips](app/drive.js). Each refresh calculates candidate routes. Selecting an offer does not hold stock. Claiming one does.
 
 - **Start.** A manual area supplies sample coordinates. With permission, the browser requests one device position and reports estimated accuracy. That position is sent to the server for route calculations and excluded from stored trip data. Choose an area to clear it. Centre coordinates are saved. After a collection the last confirmed stop anchors the next estimate. There is no continuous tracking.
-- **Match.** For each collection and receiving pair in the same drive, fill matching outstanding lines from available stock. Adults and children never substitute for each other. Direct offers with any urgent units come first, then shorter duration, then larger loads. An urgent trip can outrank a much closer ordinary trip. This is a deliberate simple heuristic.
-- **Estimate.** Each leg uses great-circle distance × 1.3 for indirect roads, divided by 20 km/h, rounded up to whole minutes with a one-minute minimum. Add five minutes per collection and three at delivery. The sample direct Saket trip takes 1 + 5 + 15 + 3 = 24 minutes. Traffic, one-way streets and vehicle type are unknown.
+- **Match.** For each collection and receiving pair in the same drive, fill matching outstanding lines from available stock. Adults and children never substitute for each other. Direct offers with any urgent units come first, then fewer added journey minutes, then shorter duration, then larger loads. An urgent trip can outrank a much closer ordinary trip. This is a deliberate simple heuristic.
+- **Estimate.** Each leg uses great-circle distance × 1.3 for indirect roads, divided by 20 km/h for motor travel, 14 for cycling or 5 for walking, rounded up to whole minutes with a one-minute minimum. Add five minutes per collection and three at delivery. The sample direct Saket trip takes 1 + 5 + 15 + 3 = 24 minutes. Traffic and one-way streets are unknown.
 - **Check hours.** Use daily Delhi time, including overnight windows. Waiting up to ten minutes for a centre to open is allowed. All planned handoffs must finish by closing. For example, a collection at 17:58 with a five-minute handoff misses an 18:00 close. The separate ten-minute allowance only affects existing trip warnings when that centre opted in. It never creates a new offer. Call ahead when a window is at risk. Recording an actual handoff is still possible.
 - **Try one insertion.** For a route A to shelter, try each other collection B between A and the shelter. Subtract A's contribution before packing B, or use the existing reservations for an already claimed trip. Recheck every window, including the final handoff. Reject empty additions and routes adding more than 15 minutes. Prefer more high-priority units, then more extra units per added minute using a minimum denominator of one, then less added time. Show one optional insertion. Reverse order can appear as another direct offer.
 - **Protect the transaction.** The server identifies the volunteer from the session, rebuilds the route and checks the quantities and duration again. It validates the optional stop as part of the same write. SQLite takes a write lock with BEGIN IMMEDIATE. The Lambda implementation checks a DynamoDB version and retries conflicts with fresh data up to six times. A competing claim that uses up the same stock invalidates the other preview. Separate available quantities can still support other trips.
-- **Follow custody.** Claim subtracts stock and adds reserved demand. A full release reverses both before collection. Each confirmation checks the owner, expected step and stop. The final confirmation moves reserved quantities to delivered. Refresh updates estimated remaining time from the last confirmed stop. Centre dashboards show scheduled arrival times. There is no automatic proof of receipt or live driver feed.
+- **Follow custody.** Claim subtracts stock and adds reserved demand. A full release reverses both before collection. Each confirmation checks the owner, expected step and stop. The receiving centre confirmation moves reserved quantities to delivered. Refresh updates estimated remaining time from the last confirmed stop. Centre dashboards show scheduled arrival times. There is no automatic proof of receipt or live driver feed.
 
 ## What I would build next
 
-| Stage | Change | Why it matters |
-| --- | --- | --- |
-| Onboarding | Verify the centre and volunteers, use a centre-owned or masked phone number and record holiday hours | Volunteer access before claiming currently relies on self-registration |
-| Stock | Record packed bags, approximate weight and last physical count | Eleven pairs of socks and eleven blankets impose different burdens |
-| Requests | Add a latest useful arrival for each urgent line and age waiting requests | Prevent one urgent request from indefinitely displacing ordinary ones |
-| Offer | Ask for travel mode, carrying capacity, time available and optional end destination | Suggest a useful delivery along a planned commute |
-| Routing | Use a road travel-time matrix, then compare all candidates against the remaining closing buffer | A short detour in kilometres may cross a congested junction |
-| Assignment | Account for overlapping active trips and alternative volunteers, hold a pending claim only briefly | Prevent a volunteer from claiming simultaneous departures and tying up scarce stock |
-| Pickup | Let the desk mark bags ready and confirm actual quantity or a shortage | Reopen only missing demand and suggest another source |
-| En route | Recheck risk after every handoff, suppress optional stops that threaten urgent deadlines and offer a staffed fallback | Preserve the original promise if a centre closes unexpectedly |
-| Delivery | Have the receiving centre confirm a short code and quantities, with discrepancy handling | Distinguish a volunteer report from confirmed receipt |
-| Evaluation | Measure urgent units received on time, total volunteer minutes, missed windows and declined detours | Compare against nearest-first on the same scenarios before increasing complexity |
+1. Match scarce stock across volunteers and shelters together. For each new assignment estimate what other requests lose their last feasible route. Preserve options for volunteers who cannot reach other centres.
+2. Replace sample travel estimates with a road matrix, add holiday windows and calibrate uncertainty against actual handoff times. Show an arrival range.
+3. Verify accounts and centre contacts before real use. Add a dispute workflow and an escalation for stalled claims. Retain centre confirmation as the source of delivered totals.
+4. Compare urgent units received on time, total detour minutes, unmet demand, unconfirmed handoffs and missed windows against nearest-first on identical scenarios.
 
-My first experiment would be **deadline-aware detours**. If a shelter needs jackets by 18:00 and the direct handoff ends at 17:51, a six-minute detour leaves three minutes. With a five-minute safety buffer, suppress that suggestion even if the building stays open until 20:00. Test how many urgent handoffs this protects and how many extra items lose a ride. The current pilot checks opening hours only.
-
-Keep the interface factual. Show added minutes, what the volunteer will carry, urgency and a closing warning. Avoid award-style rankings until there is a measurable distinction a volunteer can act on.
+Capacity modelling and packing readiness remain deferred.

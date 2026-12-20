@@ -69,7 +69,16 @@ for (const skip of [true, false]) {
     const last = (await dev(skip ? 'skip' : 'advance', current(via))).jobs[0];
     assert.equal(current(last).stop, 'green');
     assert.ok(!last.option);
-    const result = await dev('advance', current(last));
+    const pending = await dev('advance', current(last));
+    assert.equal(pending.jobs[0].status, 'awaiting');
+    assert.equal(read().requests[0].delivered, 0);
+    assert.equal(read().requests[0].reserved, 5);
+    const green = await demo('green'),
+      other = await demo('kalkaji');
+    await assert.rejects(other('receive', { id: last.id }), { status: 409 });
+    await green('receive', { id: last.id });
+    await assert.rejects(green('receive', { id: last.id }), { status: 409 });
+    const result = await dev();
     await assert.rejects(dev('advance', current(last)), { status: 409 });
     assert.deepEqual(
       read().requests.map((r) => r.delivered),
@@ -136,4 +145,103 @@ test('accounts require two distinct centre phones, and login stays separate from
   assert.equal(board.rows[0].available, 3);
   assert.equal(board.user.secret, undefined);
   assert.equal(JSON.stringify(read()).includes(form.password), false);
+});
+
+test('only participating centres get contact and ETA, overlapping claims fail', async () => {
+  const { demo } = fixture();
+  const dev = await demo('volunteer'),
+    saket = await demo('saket'),
+    green = await demo('green'),
+    kalkaji = await demo('kalkaji');
+  const route = (await dev()).offers[0];
+  const job = (await dev('claim', route)).jobs[0];
+  for (const centre of [saket, green]) {
+    const [visit] = (await centre()).jobs;
+    assert.equal(visit.phone, '0000000011');
+    assert.equal(visit.alternate, '0000000012');
+    assert.match(visit.stop.arrival, /^\d\d:\d\d$/);
+  }
+  assert.equal((await kalkaji()).jobs.length, 0);
+  await assert.rejects(dev('claim', (await dev()).offers[0]), { status: 409 });
+  await dev('release', current(job));
+  assert.equal((await saket()).jobs.length, 0);
+});
+
+test('volunteer requires a valid primary phone only', async () => {
+  const { api } = fixture();
+  const reg = { role: 'volunteer', username: 'traveller', password: 'example-pass', name: 'Demo' };
+  await assert.rejects(api('register', reg), { status: 400 });
+  const { token } = await api('register', { ...reg, phone: '9000000001' });
+  assert.equal((await api('board', {}, token)).user.phone, '9000000001');
+  await assert.rejects(api('profile', { phone: '9000000001', alternate: '9000000001' }, token), {
+    status: 400,
+  });
+});
+
+test('missing stock reopens demand and can be replaced at the second stop', async () => {
+  const { demo, read } = fixture();
+  const dev = await demo('volunteer'),
+    malviya = await demo('malviya');
+  const r = (await dev()).offers[0];
+  const j = (await dev('claim', { ...r, ...bundle(r) })).jobs[0];
+  await malviya('inventory', { item: 'Jackets', size: 'Adult', quantity: 2 });
+  await assert.rejects(dev('advance', { ...current(j), counts: [6] }), { status: 400 });
+  const first = (await dev('advance', { ...current(j), counts: [3] })).jobs[0];
+  assert.equal(read().stock[0].available, 0);
+  assert.equal(read().requests[0].reserved, 3);
+  assert.equal(first.replacement.lines[0].quantity, 2);
+  const body = { ...current(first), signature: first.replacement.signature };
+  await dev('replace', body);
+  assert.equal(read().requests[0].reserved, 5);
+  await assert.rejects(dev('replace', body), { status: 409 });
+});
+
+test('zero collection closes trip and a partial one suggests a new source', async () => {
+  for (const amount of [0, 3]) {
+    const { demo, read } = fixture();
+    const dev = await demo('volunteer'),
+      malviya = await demo('malviya');
+    const j = (await dev('claim', (await dev()).offers[0])).jobs[0];
+    await malviya('inventory', { item: 'Jackets', size: 'Adult', quantity: 5 });
+    const result = await dev('advance', { ...current(j), counts: [amount] });
+    assert.equal(read().requests[0].reserved, amount);
+    if (amount) assert.equal(result.jobs[0].option.lines.find((l) => l.item === 'Jackets').quantity, 2);
+    else assert.equal(result.jobs.length, 0);
+  }
+});
+
+test('journey limit applies to onward travel, mode and detours', async () => {
+  const { demo } = fixture(),
+    dev = await demo('volunteer');
+  const plan = { end: 'Connaught Place', budget: 9, mode: 'motor' };
+  const route = (await dev('board', { plan })).offers[0];
+  assert.equal(route.journey.added, 9);
+  assert.ok(!route.option);
+  assert.equal((await dev('board', { plan: { ...plan, budget: 8 } })).offers.length, 0);
+  const walking = (await dev('board', { plan: { ...plan, mode: 'walk', budget: 180 } })).offers[0];
+  assert.ok(walking.minutes > route.minutes);
+  const trip = (await dev('claim', { ...route, plan })).jobs[0];
+  assert.ok(!trip.option);
+});
+
+test('urgent deadline blocks risky additions, then expired stock leaves offers', async () => {
+  const { demo } = fixture(),
+    dev = await demo('volunteer'),
+    green = await demo('green');
+  const row = (await green()).rows[0];
+  const set = (minutes, version) =>
+    green('inventory', {
+      id: row.id,
+      quantity: 5,
+      priority: true,
+      version,
+      deadline: new Date(Date.now() + (330 + minutes) * 60000).toISOString().slice(0, 16),
+    });
+  await set(33, 0);
+  const direct = (await dev()).offers[0];
+  assert.equal(direct.from, 'saket');
+  assert.ok(!direct.option);
+  await set(20, 1);
+  assert.ok(!(await dev()).offers.some((r) => r.from === 'saket'));
+  await assert.rejects(dev('claim', direct), { status: 409 });
 });

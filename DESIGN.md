@@ -6,6 +6,7 @@ Dhaaga coordinates winter donations in Delhi. Its recurring thread connects a pi
 
 | Surface | Entry point | Data |
 | --- | --- | --- |
+| Account drive | /drive.html | Authenticated pilot, sample and registered groups |
 | Volunteer design study | /concepts.html#dhaaga | Local sample routes, reset on reload |
 | Coordinator desktop preview | /?desk | Working API, shared with the original app |
 | Existing volunteer workflow | /?desk&view=volunteer | Working API, existing design |
@@ -13,6 +14,8 @@ Dhaaga coordinates winter donations in Delhi. Its recurring thread connects a pi
 The coordinator preview is opt-in. The original dashboard remains at /. Use the same API origin for operating the drive. Sample volunteer actions in the design study cannot affect reservations.
 
 ## Colour and light
+
+The header sun and moon control overrides the palette across pages. Winter artwork retains Delhi time. Use shared appearance tokens. Refresh feedback stays inside the button for 2.5 seconds.
 
 Use web/theme.css for the common palette. Apply the phase to the body using Delhi time. Mist runs from 06:00 until 16:00, sunset until 18:00 and night until 06:00. The volunteer study also allows a manual override.
 

@@ -8,6 +8,10 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 
 ## Current pilot — start here
 
+- Current account workflow uses volunteer primary mobile and optional alternate, one active trip, ten-minute on-screen reminder, journey budget, travel mode, per-line IST deadlines, actual collection counts and centre-confirmed receipts. The state sequence is claimed → awaiting → delivered. Released and short trips never count as received. No auto-expiry. Refresh another role’s tab for cross-account changes. See DELIVERY.md for a worked example. Capacity and packing readiness are intentionally deferred.
+- web/appearance.js and appearance.css share the light and dark preference across the pilot, public desk and concepts. Test with node --test and an isolated database. Check both themes, partial counts, receipt authorization and deadline cutoffs after routing changes.
+
+
 - Launch locally with Node supporting node:sqlite. The latest preview uses PowerShell commands below. Use [the drive](http://localhost:3008/drive.html) and [delivery walkthrough](DELIVERY.md). Earlier ports may serve older processes.
 
 ```powershell
