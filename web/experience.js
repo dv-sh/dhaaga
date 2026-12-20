@@ -90,13 +90,21 @@ function welcome() {
       const res = await api('preview');
       if (version !== id || !guest.isConnected || token) return;
       previewSample = res.sample;
-      const label = res.sample ? 'Demo trips' : 'Trips from local centres';
+      const trip = res.sample ? 'demo trip' : 'trip';
+      const time = res.minutes === 1 ? '1 minute' : res.minutes + ' minutes';
+      const extra =
+        res.minutes > 0
+          ? (res.count === 1 ? 'This trip' : 'The quickest trip') + ' adds about ' + time + '.'
+          : res.count === 1
+            ? 'No extra time needed.'
+            : 'The quickest trip adds no extra time.';
+      const more = Math.min(10, 180 - plan.budget);
       found.innerHTML = res.count
-        ? `${icon('check')}<div><b>${res.count} ${res.count === 1 ? 'trip' : 'trips'} found</b><small>${label} / at least ${res.minutes} extra min</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
-        : `${icon('box')}<div><b>No matching trips</b><small>${label} / Try another route</small></div>${plan.budget < 180 ? '<button class="outline" id="widen">Try 10 more minutes</button>' : ''}`;
+        ? `${icon('check')}<div><b>${res.count} ${trip}${res.count === 1 ? '' : 's'} found</b><small>${extra}</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
+        : `${icon('box')}<div><b>No ${trip}s found</b><small>Try a different route.</small></div>${more ? `<button class="outline" id="widen">Allow ${more} more ${more === 1 ? 'minute' : 'minutes'}</button>` : ''}`;
       if ($('#widen'))
         $('#widen').onclick = () => {
-          guest.elements.budget.value = Math.min(180, plan.budget + 10);
+          guest.elements.budget.value = plan.budget + more;
           guest.requestSubmit();
         };
     } catch (error) {

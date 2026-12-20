@@ -66,6 +66,11 @@
   color: var(--muted);
   min-height: 48px;
 }
+.live #found small {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+}
 .live #found b {
   font-size: 20px;
   color: var(--ink);
