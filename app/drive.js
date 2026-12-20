@@ -369,6 +369,8 @@ function acceptExtra(state, job, option, input) {
 }
 
 function mutate(state, user, action, input) {
+  if (action === 'profile' && input.name !== undefined) user.name = text(input.name);
+
   if (user.role !== 'volunteer') {
     if (action === 'receive') {
       const j = state.jobs.find((j) => j.id === input.id && j.to === user.id && j.status === 'awaiting');
@@ -411,8 +413,19 @@ function mutate(state, user, action, input) {
     user.sample = input.sample === true;
     return;
   }
-  if (action === 'profile' && !user.demo) {
-    Object.assign(user, phones(input, true));
+  if (action === 'profile') {
+    if (!user.demo) Object.assign(user, phones(input, true));
+    if (input.home !== undefined) {
+      check(
+        Object.hasOwn(areas, input.home) &&
+          Object.hasOwn(speeds, input.mode) &&
+          Number.isInteger(input.budget) &&
+          input.budget >= 0 &&
+          input.budget <= 180,
+        'Choose a starting area, travel mode and up to 180 minutes.',
+      );
+      user.preferences = { home: input.home, mode: input.mode, budget: input.budget };
+    }
     return;
   }
   if (action === 'claim') {
@@ -559,7 +572,7 @@ function board(state, user, input) {
   if (user.role !== 'volunteer') {
     const supply = user.role === 'collection';
     return {
-      user: centre(user),
+      user: { ...centre(user), username: user.username },
       rows: (supply ? state.stock : state.requests).filter(
         (r) => r[supply ? 'location' : 'shelter'] === user.id,
       ),
@@ -611,7 +624,13 @@ function board(state, user, input) {
     if (r.option) visible.add(r.option.via);
   }
   return {
-    user: { ...publicUser(user), ...driver(user), sample: !!user.sample },
+    user: {
+      ...publicUser(user),
+      ...driver(user),
+      preferences: user.preferences,
+      username: user.username,
+      sample: !!user.sample,
+    },
     offers: options,
     jobs,
     centres: ctx.sites

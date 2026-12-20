@@ -10,6 +10,14 @@ const places = [
 let previewSample;
 function icon(type) {
   const paths = {
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
+    sync: 'M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5 M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5',
+    out: 'M10 4H4v16h6 M10 12h11m-5-5 5 5-5 5',
+    user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+    down: 'M6 9l6 6 6-6',
+    gps: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 1v4m0 14v4M1 12h4m14 0h4 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    house: 'M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7',
+
     pin: 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0z M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     check: 'M4 12l5 5L20 6',
     branch: 'M6 21V3m0 13c0-7 12-3 12-10V3m-3 3 3-3 3 3',
@@ -37,13 +45,14 @@ function loginModal() {
   dialog.insertAdjacentHTML('beforeend', button('Create an account', 'register'));
 }
 function welcome() {
+  accountTools(null);
   heading('Deliver on your way', 'Delhi winter drive');
   $('#tabs').innerHTML = button('Sign in', 'login') + button('Create an account', 'register');
   const options = (selected) =>
     places.map((p) => '<option ' + (selected === p ? 'selected' : '') + '>' + p + '</option>').join('');
   board.innerHTML = `<section class="searchSection">
  <form id="guest">
- <label>From<select name="origin">${options(area)}</select></label>
+ ${originField()}
  <label>Going to<select name="end">${options(plan.end || 'Connaught Place')}</select></label>
  <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
  <label>Extra minutes<input type="number" required name="budget" min="0" max="180" value="${plan.budget ?? 20}"></label>
@@ -56,6 +65,7 @@ function welcome() {
   const guest = $('#guest'),
     found = $('#found');
   $('[name=drive]').onchange = () => guest.requestSubmit();
+  const origin = wireOrigin(guest);
   guest.elements.mode.value = plan.mode || 'motor';
   let version = 0;
   guest.oninput = () => {
@@ -63,13 +73,16 @@ function welcome() {
     previewSample = undefined;
     plan = {};
     area = 'Saket';
+    coords = null;
     found.textContent = 'Check your route before signing up.';
   };
   guest.onsubmit = async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(guest)),
       id = ++version;
-    area = v.origin;
+    if (!origin.ready()) return;
+    area = v.origin === 'device' ? area : v.origin;
+    coords = origin.position();
     plan = { end: v.end, mode: v.mode, budget: Number(v.budget) };
     found.textContent = 'Checking routes…';
     try {

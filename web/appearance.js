@@ -7,7 +7,10 @@
     const toggle = document.createElement('button');
     toggle.id = 'appearance';
     toggle.type = 'button';
-    const parent = document.querySelector('.topbar-inner') || document.querySelector('header');
+    const parent =
+      document.querySelector('#themeSlot') ||
+      document.querySelector('.topbar-inner') ||
+      document.querySelector('header');
     parent.append(toggle);
     function dark() {
       return getComputedStyle(document.body).colorScheme === 'dark';

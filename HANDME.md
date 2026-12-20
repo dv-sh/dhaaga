@@ -8,6 +8,11 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 
 ## Current pilot — start here
 
+- The current browser demo is [Dhaaga](http://localhost:3009/drive.html) using .local/dhaaga-journeys.sqlite. Port 3008 is a second drive with its own database. Both use the same app. Preserve both databases.
+- web/thread.js and thread.css implement the account menu, profile editor, location picker, stitched stop sequence and feedback. Account settings and sign-out are under the avatar. Sample accounts are shared, so use fictional names. Volunteer defaults apply on sign-in without a guest search. Explicit journeys and device locations take priority. Device coordinates stay in memory. Browser location is opt-in with seven manual Delhi areas. Registered phone numbers stay out of the sample drive.
+- The server stores preferences only on the volunteer account and filters fields for other roles. The shared profile action cannot change role, username or demo status. Browser checks include a denied location request, reduced motion, manual origin selection, profile persistence, claim, both stops, pending receipt and receiving centre confirmation.
+
+
 - Guest search, sign-in modal, partial load controls and benchmark UI live in web/experience.js and web/experience.css alongside web/drive.js. Search returns counts and minimum additional time only. The search survives signup in memory. Auto selects sample data until a registered shelter exists. Registered volunteers can opt into the sample drive. Sample centres see a pseudonym with no personal phone number for those accounts. Switching drives is blocked during active or unconfirmed trips. Each drive has its own history view.
 - app/drive.js validates load and extraLoad in preview order against the current line signatures. Keep pre-claim partial loads separate from physically missing stock at collection. Test with two volunteers. app/simulation.js has a deterministic comparison accessible from Routing benchmark in the footer. Batch optimization is simulation-only. See DELIVERY.md for assumptions.
 
@@ -16,7 +21,7 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 - web/appearance.js and appearance.css share the light and dark preference across the pilot, public desk and concepts. Test with node --test and an isolated database. Check both themes, partial counts, receipt authorization and deadline cutoffs after routing changes.
 
 
-- Launch locally with Node supporting node:sqlite. The latest preview uses PowerShell commands below. Use [the drive](http://localhost:3008/drive.html) and [delivery walkthrough](DELIVERY.md). Earlier ports may serve older processes.
+- Launch locally with Node supporting node:sqlite. To start the second drive use the PowerShell commands below. Use [the drive](http://localhost:3008/drive.html) and [delivery walkthrough](DELIVERY.md). Earlier ports may serve older processes.
 
 ```powershell
 $env:PORT='3008'

@@ -13,11 +13,13 @@
     <script src="config.js" defer></script>
     <script src="controls.js" defer></script>
     <script src="experience.js" defer></script>
+    <script src="thread.js" defer></script>
     <script src="drive.js" defer></script>
     <script src="motion.js" defer></script>
     <link rel="stylesheet" href="appearance.css" />
     <script src="appearance.js"></script>
     <link rel="stylesheet" href="experience.css" />
+    <link rel="stylesheet" href="thread.css" />
   </head>
   <body class="dhaaga live">
     <header>
@@ -33,8 +35,14 @@
         >Dhaaga</strong
       >
       <div id="tabs" class="tabs"></div>
+      <div id="tools">
+        <div id="syncSlot"></div>
+        <div id="themeSlot"></div>
+      </div>
+      <div id="account"></div>
     </header>
     <div id="toast" role="status"></div>
+    <div id="statusUpdate" role="status"></div>
     <main>
       <section id="hero">
         <div>

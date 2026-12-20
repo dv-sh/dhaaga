@@ -13,6 +13,12 @@ Dhaaga coordinates winter donations in Delhi. Its recurring thread connects a pi
 
 The coordinator preview is opt-in. The original dashboard remains at /. Use the same API origin for operating the drive. Sample volunteer actions in the design study cannot affect reservations.
 
+## Route and account feedback
+
+The drive uses one continuous thread with numbered collection knots, a house for the destination and checks for completed stops. Claiming draws the thread across the ticket. Trip details use the same path vertically. Keep quantities ahead of the stop list. The volunteer handoff stays visibly pending until the centre verifies it. Use the status message for small changes and preserve the route for major changes. Respect reduced motion.
+
+The avatar opens account settings and sign-out. Refresh and appearance share the header tool group. Account preferences do not store device coordinates.
+
 ## Colour and light
 
 The header sun and moon control overrides the palette across pages. Winter artwork retains Delhi time. Use shared appearance tokens. Refresh feedback appears in a top-centre status message for 1.9 seconds. Decorative motion respects the system reduced-motion preference. Claimed trips use a stitched strip and timeline. Empty lists use a parcel outline and a single next action.

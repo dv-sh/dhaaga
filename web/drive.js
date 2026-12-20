@@ -59,6 +59,8 @@ function signOut() {
   token = null;
   plan = {};
   $('#notice').replaceChildren();
+  $('#toast').replaceChildren();
+  $('#statusUpdate').replaceChildren();
   coords = null;
   data = null;
   tab = 'available';
@@ -81,14 +83,36 @@ async function run(action, payload = {}, message = '') {
       signOut();
       return;
     }
+    if (result.user && result.user.role !== 'volunteer') {
+      coords = null;
+      plan = {};
+      area = 'Saket';
+    }
     if (result.token) {
       previewSample = undefined;
       token = result.token;
       sessionStorage.setItem('driveToken', token);
       result = await api('board');
     }
+    if (
+      result.user?.preferences &&
+      ((!data && !Object.keys(plan).length && !coords) || action === 'profile')
+    ) {
+      const pref = result.user.preferences;
+      if (!coords && !plan.end) {
+        area = pref.home;
+        plan = { mode: pref.mode, budget: pref.budget };
+        result = await api('board');
+      }
+    }
+    const confirmed = result.jobs?.find(
+      (j) =>
+        j.status === 'delivered' &&
+        data?.jobs?.some((prev) => prev.id === j.id && prev.status === 'awaiting'),
+    );
     data = result;
     $('#toast').replaceChildren();
+
     if (action === 'advance' && payload.counts) {
       const job = data.jobs.find((j) => j.id === payload.id);
       if (!job) {
@@ -101,7 +125,13 @@ async function run(action, payload = {}, message = '') {
     dialog.replaceChildren();
     render();
     say('');
-    if (message) flash(message);
+    if (message && !(action === 'advance' && !payload.counts)) flash(message);
+    markChange(action, payload);
+    if (confirmed && data.user.role === 'volunteer') {
+      const receipt = board.querySelector('[data-receipt="' + confirmed.id + '"]');
+      receipt?.classList.add('justSaved');
+      flash('Delivery confirmed');
+    }
     return true;
   } catch (error) {
     say(error.message, true);
@@ -131,6 +161,7 @@ function modal(title, html) {
     <div id="issue" role="alert"></div>${html}`;
   $('#close').onclick = () => dialog.close();
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   stepControls(dialog);
 }
 function form(title, html, save, label = 'Save') {
@@ -260,7 +291,7 @@ function centreTrip(j) {
             : j.stop.arrival
               ? 'ETA ' + j.stop.arrival + ' IST'
               : 'Call to confirm ETA';
-  return `<div class="row"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
+  return `<div class="row" data-record="${esc(j.id)}"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
  <div>${lines(j.lines) || 'Nothing collected'}${j.shortages.length ? '<small>Short at pickup — ' + lines(j.shortages) + '</small>' : ''}</div>
  <div>${stamp}${!supply() && j.status === 'awaiting' ? button('Review receipt', 'receive', j.id) : ''}</div></div>`;
 }
@@ -268,14 +299,14 @@ function centreBoard() {
   const u = data.user;
   heading(u.name, (supply() ? 'Collection centre' : 'Donation centre') + ' / ' + hours(u));
   board.innerHTML = `<div class="bar"><h2>${supply() ? 'Stock available' : 'Requested supplies'}</h2>
-    <div>${button('Hours and contacts', 'profile')} ${button(supply() ? 'Add stock' : 'Request items', 'add')}</div></div>
+    <div>${button(supply() ? 'Add stock' : 'Request items', 'add')}</div></div>
     ${
       data.rows
         .map(
           (
             r,
-          ) => `<div class="row"><div><b>${lineText(r)}</b> ${r.priority ? '<em>High priority</em>' : ''}${deadline(r)}</div>
-    <span>${supply() ? r.available + ' available' : r.needed + ' needed / ' + r.reserved + ' reserved / ' + r.delivered + ' received'}</span>
+          ) => `<div class="row inventory" data-record="${esc(r.id)}"><div><b>${lineText(r)}</b> ${r.priority ? '<em>High priority</em>' : ''}${deadline(r)}</div>
+    <div>${supply() ? r.available + ' available' : `<span class="weaveMeter" aria-hidden="true"><i style="width:${(100 * r.delivered) / (r.needed || 1)}%"></i><i style="width:${(100 * r.reserved) / (r.needed || 1)}%"></i></span><small>${r.delivered} of ${r.needed} received / ${r.reserved} reserved</small>`}</div>
     ${button('Edit', 'edit', r.id)}</div>`,
         )
         .join('') || '<p>Add your first item to start matching deliveries.</p>'
@@ -300,14 +331,11 @@ function centreBoard() {
 }
 function render() {
   const volunteer = data.user.role === 'volunteer';
-  $('#tabs').innerHTML =
-    (volunteer
-      ? `<button aria-pressed="${tab === 'available'}" data-do="available">Find pickups</button>
-    <button aria-pressed="${tab === 'mine'}" data-do="mine">My pickups (${data.jobs.filter((j) => j.status === 'claimed').length})</button>`
-      : '') +
-    (volunteer && !data.user.demo ? button('My contact', 'mobile') : '') +
-    button('Refresh', 'refresh') +
-    button('Sign out', 'logout');
+  $('#tabs').innerHTML = volunteer
+    ? `<button aria-pressed="${tab === 'available'}" data-do="available">Find pickups</button>
+    <button aria-pressed="${tab === 'mine'}" data-do="mine">My pickups (${data.jobs.filter((j) => ['claimed', 'awaiting'].includes(j.status)).length})</button>`
+    : '';
+  accountTools(data.user);
   if (volunteer) volunteerBoard();
   else centreBoard();
 }
@@ -319,18 +347,26 @@ function title(r) {
 function journey() {
   form(
     'Deliver on my way',
-    `<p>From ${coords ? 'your device location' : area}.</p>
+    `${originField()}
  <label>Where are you going?<select name="end"><option value="">No onward destination</option>${places.map((p) => '<option ' + (plan.end === p ? 'selected' : '') + '>' + p + '</option>').join('')}</select></label>
  <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
  <div id="budget">${field('Extra minutes I can spare', 'budget', plan.budget ?? 20, 'number', 'min="0" max="180"')}</div>
  <small>Includes waiting and handoffs.</small>`,
     async (v) => {
-      const prev = plan;
-      plan = { ...v, budget: Number(v.budget) };
-      if (!(await run('board'))) plan = prev;
+      if (!origin.ready()) return;
+      const prev = { plan, coords, area };
+      coords = origin.position();
+      if (!coords) area = v.origin;
+      plan = { mode: v.mode, end: v.end, budget: Number(v.budget) };
+      if (!(await run('board'))) {
+        plan = prev.plan;
+        area = prev.area;
+        coords = prev.coords;
+      }
     },
     'Find matching trips',
   );
+  const origin = wireOrigin($('#edit'));
   const end = $('[name=end]');
   $('[name=mode]').value = plan.mode || 'motor';
   end.onchange = () => ($('#budget').hidden = !end.value);
@@ -339,16 +375,16 @@ function journey() {
 function volunteerBoard() {
   const mine = tab === 'mine';
   const active = data.jobs.find((j) => j.status === 'claimed');
-  const rows = mine ? data.jobs.filter((r) => r.status === 'claimed') : data.offers;
+  const rows = mine ? [] : data.offers;
   heading(
-    mine ? 'My pickups' : 'Deliver winter supplies',
+    mine ? 'My pickups' : active ? 'Your pickup' : 'Deliver winter supplies',
     escName() + ' / ' + (coords ? 'Using your location' : 'Starting from ' + area),
   );
   const controls =
     mine || active
       ? ''
       : `<div class="locations">${button(coords ? 'Update GPS' : 'Use GPS', 'gps')}${button(plan.end ? 'Edit journey' : 'Deliver on my way', 'journey')}</div>`;
-  board.innerHTML = `<div class="bar"><h2>${mine ? 'Your itinerary' : active ? 'Your trip' : 'Available routes'}</h2>${controls}</div>
+  board.innerHTML = `<div class="bar"><h2>${mine ? 'Your itinerary' : active ? 'Delivery progress' : 'Available routes'}</h2>${controls}</div>
    ${
      mine || active
        ? ''
@@ -356,7 +392,8 @@ function volunteerBoard() {
    ${plan.end ? `<span>→ ${esc(plan.end)} / +${plan.budget} min max</span><button data-do="clear">Clear</button>` : ''}
    ${!data.user.demo ? `<button class="change" data-do="switchDrive">${data.user.sample ? 'Sample drive' : 'Registered drive'} / Switch</button>` : ''}</div>`
    }
-   ${active && !mine ? `<div class="activeTrip">${icon('check')} <div><b>${active.step ? 'In transit' : 'Pickup claimed'}</b><div>${title(active)}</div><div class="manifest">${active.lines.map((l) => l.quantity + ' × ' + lineText(l)).join(', ')}</div></div><button class="jump" data-do="resume">View pickup</button></div><div class="threadStops">${active.stops.map((stop, i) => `<div class="${i === active.step ? 'next' : ''}"><small>${i < active.step ? '✓ Collected' : i === active.step ? 'Next stop' : i === active.stops.length - 1 ? 'Deliver' : 'Collect'}</small><b>${esc(centre(stop.id).name)}</b><small>${i < active.step ? '' : stop.arrival || 'Call ahead'}</small></div>`).join('')}</div>` : ''}
+   ${active ? tripTicket(active) : ''}
+    ${!mine && data.jobs.some((j) => j.status === 'awaiting') ? `<button class="handoffNote" data-do="mine">${icon('check')} Handoff reported <span>Awaiting receipt</span></button>` : ''}
     ${active?.overdue ? '<p class="error">Still heading to pickup? Contact the centre if delayed, or release the trip if you can’t go.</p>' : ''}
     ${
       mine
@@ -364,17 +401,13 @@ function volunteerBoard() {
             .filter((j) => j.status === 'awaiting')
             .map(
               (j) =>
-                '<div class="row"><b>' +
-                title(j) +
-                '</b><span>' +
-                lines(j.lines) +
-                '</span><span class="pending">◷ Awaiting receipt</span></div>',
+                `<div class="row pending"><span class="receiptSeal">${icon('check')}</span><div><b>Handoff reported</b><small>${title(j)}</small><small>${lines(j.lines)}</small></div><strong>${icon('clock')}Awaiting receipt</strong></div>`,
             )
             .join('')
         : ''
     }
     ${
-      active && !mine
+      active
         ? ''
         : rows
             .map(
@@ -390,7 +423,7 @@ function volunteerBoard() {
             )
             .join('') ||
           (mine
-            ? data.jobs.some((j) => j.status === 'awaiting')
+            ? data.jobs.some((j) => ['awaiting', 'delivered'].includes(j.status))
               ? ''
               : emptyState('No active pickups', 'Find pickups', 'available')
             : active
@@ -404,7 +437,7 @@ function volunteerBoard() {
             .filter((r) => r.status === 'delivered')
             .map(
               (r) =>
-                `<div class="row"><b>${title(r)}</b><span>${lines(r.lines)}</span>${r.replacement ? '<strong>Replacement stock available at your next stop</strong>' : ''}<span class="verified">✓ Delivered</span></div>`,
+                `<div class="row" data-receipt="${esc(r.id)}"><b>${title(r)}</b><span>${lines(r.lines)}</span><span class="verified">${icon('check')} Delivered</span></div>`,
             )
             .join('')
         : ''
@@ -431,7 +464,7 @@ function itinerary(stops, items, step) {
   return stops
     .map((stop, i) => {
       const c = centre(stop.id);
-      return `<li class="${i < step ? 'past' : ''}"><div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Collected' : stop.arrival || 'Check hours'}</strong></div>
+      return `<li class="${i < step ? 'past' : i === step ? 'current' : ''}">${threadMark(i, step, stops.length, true)}<div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Collected' : stop.arrival || 'Check hours'}</strong></div>
      <small>${esc(c.address)} / ${hours(c)}</small>
      ${i >= step && stop.slack <= 15 ? '<em>' + (stop.slack < 0 ? 'Call ahead about the delay' : stop.slack + ' min between handoff and closing') + '</em>' : ''}
      <div>${i < step ? 'Collected' : c.role === 'collection' ? 'Collect' : 'Deliver'} ${lines(c.role === 'collection' ? items.filter((l) => l.site === c.id) : items)}</div>
@@ -463,16 +496,15 @@ function routeDetails(r) {
     ${r.replacement ? `<section class="detour"><h3>Replacement stock</h3><p>${lines(r.replacement.lines)} available at ${esc(centre(r.via).name)}.</p>${loadPicker(r.replacement.lines, 'replacementLoad', 'Replacement load')}${button('Add replacements', 'replace', r.id)}</section>` : ''}
     ${!owned ? loadPicker(r.lines, 'load', 'Your load') : ''}
     ${option ? loadPicker(option.lines, 'extraLoad', 'Extra stop') : ''}
-    <ol id="stops"></ol>
     ${
       owned && !delivering
-        ? `<section id="counts"><h3>How many did you collect?</h3><small>Only reduce missing stock.</small>${r.lines
+        ? `<section id="counts"><h3>Quantity collected</h3>${r.lines
             .filter((l) => l.site === r.stops[r.step].id)
             .map((l) => field(lineText(l), 'count', l.quantity, 'number', 'min="0" max="' + l.quantity + '"'))
             .join('')}</section>`
         : ''
     }
-    <div id="commit"></div>`,
+    <ol id="stops"></ol><div id="commit"></div>`,
   );
   function update() {
     const include = $('#extra')?.checked;
@@ -506,10 +538,6 @@ function routeDetails(r) {
     preview();
     dialog.querySelectorAll('.loadPicker input').forEach((el) => (el.oninput = preview));
     if (!owned) {
-      if (data.jobs.some((j) => j.status === 'claimed')) {
-        $('#commit').innerHTML = button('Continue current trip', 'mine');
-        return;
-      }
       $('#commit').innerHTML =
         '<button class="action">Claim ' + (include ? 'with extra stop' : 'direct trip') + '</button>';
       $('#commit button').onclick = async () => {
@@ -524,8 +552,7 @@ function routeDetails(r) {
           ...(include ? extra : {}),
         });
         if (ok) {
-          confirmMotion($('.activeTrip'));
-          $('.activeTrip .jump')?.focus();
+          $('.activeTrip .jump')?.focus({ preventScroll: true });
         }
       };
       return;
@@ -635,10 +662,11 @@ document.addEventListener('click', (event) => {
     register,
     journey,
     clear: () => {
-      plan = {};
+      const pref = data.user.preferences;
+      plan = pref ? { mode: pref.mode, budget: pref.budget } : {};
       run('board');
     },
-    mobile: () => form('My contact', mobile(data.user), (values) => run('profile', values, 'Contact saved.')),
+    account: settingsPanel,
     receive: () => {
       const j = data.jobs.find((j) => j.id === id);
       modal(
@@ -650,13 +678,15 @@ document.addEventListener('click', (event) => {
     demo: () => run('demo', { id }),
     logout: () => run('logout'),
     refresh: async () => {
-      if (await run('board')) flash('Refreshed');
+      if (await run('board')) {
+        if (!$('#toast').textContent) flash('Refreshed');
+        $('#syncSlot button')?.focus({ preventScroll: true });
+      }
     },
     login: loginModal,
     simulate: benchmark,
     switchDrive: () => run('switchDrive', { sample: !data.user.sample }),
-    profile: () =>
-      form('Centre details', details(data.user), (values) => run('profile', values, 'Centre updated.')),
+
     add: () => editLine(),
     edit: () => editLine(data.rows.find((r) => r.id === id)),
     resume: async () => {

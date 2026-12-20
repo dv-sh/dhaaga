@@ -312,3 +312,33 @@ test('benchmark replays identical waves without touching drive records', async (
   }
   assert.deepEqual(read(), before);
 });
+
+test('profile changes persist, remain scoped and roll back invalid preferences', async () => {
+  const { api, demo } = fixture();
+  const login = { username: 'profile-test', password: 'sample-password' };
+  const { token } = await api('register', { ...login, role: 'volunteer', name: 'Sam', phone: '9000000001' });
+  const edits = {
+    name: 'Sam D',
+    phone: '9000000002',
+    alternate: '9000000003',
+    home: 'Hauz Khas',
+    mode: 'cycle',
+    budget: 12,
+  };
+  await api('profile', edits, token);
+  await assert.rejects(api('profile', { ...edits, name: 'Should roll back', budget: 181 }, token), {
+    status: 400,
+  });
+  await api('logout', {}, token);
+  const session = await api('login', login);
+  const { user } = await api('board', {}, session.token);
+  assert.equal(user.name, edits.name);
+  assert.equal(user.phone, edits.phone);
+  assert.deepEqual(user.preferences, { home: 'Hauz Khas', mode: 'cycle', budget: 12 });
+  assert.equal(user.secret, undefined);
+  const dev = await demo('volunteer'),
+    centre = await demo('saket');
+  await centre('profile', { name: 'New desk', allDay: true, opens: '08:00', closes: '17:30' });
+  assert.equal((await dev()).centres.find((c) => c.id === 'saket').name, 'New desk');
+  assert.equal((await dev()).user.preferences, undefined);
+});

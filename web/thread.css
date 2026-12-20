@@ -1,0 +1,725 @@
+.live {
+  --shade: color-mix(in srgb, var(--nav) 18%, transparent);
+  --sheet: color-mix(in srgb, var(--base), white 40%);
+  --ridge:
+    inset 0 1px 0 #ffffff44, 0 2px 2px var(--shade),
+    0 9px 22px color-mix(in srgb, var(--shade), transparent 48%);
+  --soft: color-mix(in srgb, var(--ink) 6%, var(--base));
+  --cord: var(--thread);
+}
+html[data-appearance='dark'] .live,
+html:not([data-appearance]) .live[data-phase='night'] {
+  --shade: #02090861;
+  --sheet: color-mix(in srgb, var(--base), white 5%);
+  --ridge: inset 0 1px 0 #ffffff12, 0 3px 4px var(--shade), 0 12px 32px #0002;
+}
+#statusUpdate {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.live #hero {
+  padding: 18px 0 24px;
+}
+.live #art {
+  filter: drop-shadow(0 4px 2px color-mix(in srgb, var(--shade), transparent 60%));
+}
+.live #tools,
+.live #syncSlot,
+.live #themeSlot,
+.live #account summary,
+.live .popup button,
+.live .detect,
+.live .originPicker > div,
+.live .handoffNote {
+  display: flex;
+  align-items: center;
+}
+.live #tools {
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--base) 65%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 2px var(--shade);
+  border-radius: 25px;
+}
+.live #tools button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+}
+.live #tools button:hover,
+.live #account summary:hover,
+.live .popup button:hover {
+  background: var(--sheet);
+}
+.live #syncSlot:empty {
+  display: none;
+}
+.live #account {
+  position: relative;
+  z-index: 9;
+}
+.live #account summary {
+  gap: 10px;
+  text-decoration: none;
+  border-radius: 30px;
+  padding: 4px 10px 4px 4px;
+  list-style: none;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.live #account summary::-webkit-details-marker {
+  display: none;
+}
+.live #account summary span:nth-child(2) {
+  max-width: 125px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.live #account summary svg {
+  width: 17px;
+}
+.live #account details[open] summary svg {
+  transform: rotate(180deg);
+}
+.live .monogram {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--nav);
+  color: var(--navtext);
+  outline: 1px dashed #ffca91;
+  outline-offset: -4px;
+  box-shadow: 0 2px 5px var(--shade);
+  font-size: 15px;
+  letter-spacing: 0.025em;
+}
+.live .popup {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 246px;
+  padding: 18px 10px 10px;
+  background: var(--sheet);
+  border-radius: 17px;
+  box-shadow:
+    var(--ridge),
+    0 18px 40px var(--shade);
+  border: 1px solid var(--line);
+}
+.live .popup b,
+.live .popup small {
+  display: block;
+  margin: 0 10px;
+  overflow-wrap: anywhere;
+}
+.live .popup b {
+  font-size: 19px;
+  color: var(--ink);
+}
+.live .popup small {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+.live .popup button {
+  gap: 12px;
+  width: 100%;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 17px;
+}
+.live .popup button:hover {
+  background: var(--soft);
+}
+.live .popup [data-do='logout'] {
+  color: var(--alert);
+}
+.live #tabs {
+  gap: 24px;
+}
+.live #tools svg {
+  width: 20px;
+}
+.live .searchSection,
+.live .ticket {
+  background: var(--sheet);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: var(--ridge);
+  padding: 22px 28px;
+}
+.live .searchSection {
+  padding-top: 14px;
+}
+.live #guest {
+  grid-template-columns: 1.32fr 1.25fr 1fr 0.8fr 1fr;
+}
+.live .originPicker {
+  margin: 10px 0;
+  min-width: 0;
+  position: relative;
+}
+.live #guest .originPicker {
+  margin: 0;
+}
+.live .originPicker > div {
+  justify-content: space-between;
+  gap: 4px;
+}
+.live .originPicker > div label {
+  margin: 0;
+}
+.live .originPicker .detect {
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 36px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--ink);
+}
+.live .detect svg {
+  width: 16px;
+  height: 16px;
+  color: var(--thread);
+}
+.live .originPicker small:not(:empty) {
+  font-size: 14px;
+  padding-top: 4px;
+}
+.live #guest .originPicker small {
+  position: absolute;
+  top: 100%;
+  line-height: 1.2;
+}
+.live #guest:has(.originPicker small:not(:empty)) + .resultsLine {
+  margin-top: 39px;
+}
+.live .resultsLine {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 22px;
+}
+.live .searchSection {
+  padding-bottom: 12px;
+}
+.live .try {
+  padding: 32px 20px 4px;
+}
+.live .try button {
+  box-shadow: 0 2px 2px color-mix(in srgb, var(--shade), transparent 48%);
+  background: var(--sheet);
+}
+.live .try button:hover {
+  background: var(--soft);
+}
+.live input,
+.live select,
+.live #guest input,
+.live #guest select {
+  box-shadow: inset 0 2px 3px color-mix(in srgb, var(--shade), transparent 48%);
+  background: var(--base);
+}
+.live .settings select,
+.live .resultsLine select {
+  box-shadow: none;
+  background: transparent;
+}
+.live .action,
+.live [data-do='add'],
+.live .locations [data-do='journey'],
+.live #tabs [data-do='register'] {
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 2px 0 color-mix(in srgb, var(--accent), black 30%),
+    0 5px 12px var(--shade);
+  background: var(--accent);
+  color: var(--on);
+}
+.live .row.inventory,
+.live .routeRow {
+  padding: 18px 14px;
+}
+.live .row.inventory:hover,
+.live .routeRow:hover {
+  background: var(--sheet);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--shade), transparent 60%);
+  border-radius: 10px;
+}
+.live .routeRow .action {
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--accent), black 30%),
+    0 3px 6px var(--shade);
+}
+.live .row [data-do='edit'] {
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.live .bar {
+  align-items: center;
+}
+.live .ticket {
+  padding: 0;
+  overflow: hidden;
+  margin: 16px 0 24px;
+}
+.live .ticket .activeTrip {
+  margin: 0;
+  gap: 18px;
+  padding: 25px 28px;
+  border-radius: 21px 21px 0 0;
+  outline: none;
+  position: relative;
+  background: linear-gradient(108deg, var(--nav), color-mix(in srgb, var(--nav), var(--thread) 12%));
+}
+.live .activeTrip:after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 15px 15px 0 0;
+  pointer-events: none;
+  border: 1px dashed color-mix(in srgb, var(--navtext) 50%, transparent);
+}
+.live .ticket .activeTrip > svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+}
+.live .ticket .activeTrip b {
+  font-size: 24px;
+}
+.live .ticket .activeTrip .jump {
+  padding: 4px 20px;
+  min-height: 44px;
+  background: var(--navtext);
+  color: var(--nav);
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 17px;
+  box-shadow: 0 3px 10px #0002;
+  white-space: nowrap;
+}
+.live .ticket p {
+  padding: 14px 32px;
+  border-top: 1px solid var(--line);
+  font-size: 17px;
+  margin: 0;
+}
+.live .spool {
+  margin: 0;
+  list-style: none;
+  display: flex;
+  padding: 28px 32px 30px;
+}
+.live .spool li {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  padding: 0 10px 0 0;
+  gap: 4px;
+}
+.live .spool li b {
+  white-space: normal;
+  font-size: 21px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.live .spool li[aria-current] small {
+  color: var(--thread);
+  font-weight: 700;
+}
+.live .spool li:last-child {
+  flex: 0.78;
+}
+.live .yarn {
+  position: absolute;
+  width: 100%;
+  height: 48px;
+  left: 18px;
+  top: -6px;
+  color: var(--cord);
+  pointer-events: none;
+  overflow: visible;
+}
+.live .yarn path {
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.live .yarn .twist {
+  stroke: var(--sheet);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  opacity: 0.7;
+}
+.live .knot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: var(--sheet);
+  color: var(--cord);
+  border: 2px solid var(--cord);
+  font-weight: 700;
+  box-shadow: 0 3px 4px var(--shade);
+  margin: 0 0 10px;
+  outline: 1px dashed var(--cord);
+  outline-offset: -5px;
+  font-size: 16px;
+}
+.live .knot.now,
+.live .knot.tied {
+  background: var(--cord);
+  color: var(--base);
+  outline-color: var(--base);
+}
+.live .knot.tied {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.live .knot svg {
+  width: 18px;
+}
+.live dialog {
+  box-shadow:
+    0 22px 80px #0a19194d,
+    0 4px 14px var(--shade);
+  padding: 0 26px 24px;
+}
+.live dialog::backdrop {
+  background: #101e20a1;
+}
+.live dialog .bar {
+  z-index: 4;
+}
+.live dialog #stops li {
+  padding: 3px 0 20px 54px;
+  margin-left: 0;
+}
+.live #stops li:before,
+.live #stops li:after {
+  display: none;
+}
+.live #stops li .yarn {
+  top: 16px;
+  left: -2px;
+  height: 100%;
+  width: 40px;
+}
+.live #stops li .knot {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.live #stops .stopHead {
+  align-items: baseline;
+}
+.live #stops .stopHead b {
+  white-space: normal;
+  font-size: 20px;
+}
+.live #stops .stopHead strong {
+  flex: none;
+}
+.live .loadPicker,
+.live .detour,
+.live .stepper button {
+  box-shadow: 0 2px 2px color-mix(in srgb, var(--shade), transparent 58%);
+  background: var(--sheet);
+}
+.live .detour {
+  background: color-mix(in srgb, var(--accent) 7%, var(--sheet));
+}
+.live .handoffNote {
+  width: 100%;
+  background: var(--nav);
+  color: var(--navtext);
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin: 16px 0;
+  box-shadow: var(--ridge);
+  font-weight: 650;
+}
+.live .handoffNote span {
+  margin-left: auto;
+  font-weight: 450;
+}
+.live dialog #commit {
+  z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live :is(button, select, input) {
+    transition:
+      transform 0.16s ease,
+      background-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+  .live :is(.action, .jump, .try button, .stepper button):active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  .live #syncSlot [aria-busy] svg {
+    animation: turn 0.55s linear infinite;
+  }
+  .live #tools #appearance:active svg {
+    transform: rotate(24deg);
+  }
+  .live #tools #appearance svg {
+    transition: transform 0.2s ease;
+  }
+  .live .popup,
+  .live dialog[open] {
+    animation: unfold 0.18s ease-out;
+  }
+  .live .justSaved.ticket {
+    animation: pressIn 0.37s ease-out;
+  }
+  .live .justSaved .yarn {
+    animation: unwind 0.52s ease-in-out backwards;
+    animation-delay: calc(0.14s + var(--order, 0) * 0.32s);
+  }
+  @keyframes unwind {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 -1% 0 0);
+    }
+  }
+  .live .justSaved .activeTrip svg path {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 26;
+    animation: drawYarn 0.32s ease-out forwards;
+  }
+  .live .justSaved .knot {
+    animation: knotUp 0.32s ease-out backwards;
+    animation-delay: calc(0.12s + var(--order, 0) * 0.38s);
+  }
+  .live .justSaved:not(.ticket) {
+    animation: saveWash 1.2s ease-out;
+  }
+  .live dialog[open] #stops .current .knot {
+    animation: knotUp 0.28s ease-out;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0.4;
+      transform: translateY(5px) scale(0.994);
+    }
+  }
+  @keyframes pressIn {
+    from {
+      transform: translateY(9px);
+      opacity: 0.55;
+    }
+    70% {
+      transform: translateY(-1px);
+    }
+  }
+  @keyframes knotUp {
+    from {
+      opacity: 0;
+      transform: scale(0.64);
+    }
+    75% {
+      transform: scale(1.07);
+    }
+  }
+  @keyframes drawYarn {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes saveWash {
+    20% {
+      background-color: color-mix(in srgb, var(--thread) 13%, var(--sheet));
+    }
+  }
+}
+
+.live #toast:not(:empty) {
+  top: 86px;
+  font-size: 15px;
+  padding: 8px 14px;
+}
+.live dialog form .detect {
+  width: auto;
+}
+.live .pending {
+  color: var(--navtext);
+  text-align: left;
+  margin: 16px 0;
+  border-radius: 14px;
+  background: var(--nav);
+  padding: 20px;
+  gap: 18px;
+  box-shadow: var(--ridge);
+  outline: 1px dashed #ffffff70;
+  outline-offset: -6px;
+}
+.live .pending b,
+.live .pending .threadMark,
+.live .pending em {
+  color: inherit;
+}
+.live .pending .receiptSeal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--navtext);
+  color: var(--nav);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+}
+.live .pending small {
+  color: var(--navtext);
+  font-weight: 450;
+  margin-top: 4px;
+}
+.live .pending strong {
+  flex: none;
+  font:
+    600 17px Source,
+    sans-serif;
+  letter-spacing: 0;
+}
+.live .pending strong svg {
+  margin-right: 8px;
+}
+.live .receiptSeal svg {
+  width: 24px;
+  height: 24px;
+}
+.live .verified {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.live .pending.justSaved,
+.live .handoffNote.justSaved {
+  animation-name: none;
+}
+.live #counts {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sheet);
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 16px;
+}
+.live #counts h3 {
+  grid-column: 1/-1;
+  font-size: 18px;
+  margin: 0;
+}
+.live #counts .stepper,
+.live #counts label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+}
+.live #counts .stepper input {
+  width: 70px;
+}
+.live #counts .stepper {
+  justify-content: flex-end;
+}
+.live .weaveMeter {
+  display: flex;
+  height: 8px;
+  max-width: 360px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+  margin-bottom: 7px;
+}
+.live .weaveMeter i {
+  background: var(--accent);
+}
+.live .weaveMeter i + i {
+  background: repeating-linear-gradient(
+    125deg,
+    var(--thread) 0 3px,
+    color-mix(in srgb, var(--thread), var(--sheet) 40%) 3px 5px
+  );
+}
+.live .row.inventory small {
+  font-variant-numeric: tabular-nums;
+}
+.live #guest .originPicker small {
+  max-width: 140%;
+  width: max-content;
+}
+.live .row [data-do='receive'] {
+  background: var(--accent);
+  color: var(--on);
+  border: 0;
+}
+.live .row [data-do='receive']:hover {
+  background: color-mix(in srgb, var(--accent) 90%, var(--ink));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live .justSaved .receiptSeal,
+  .live .justSaved.handoffNote svg {
+    animation: knotUp 0.4s ease-out;
+  }
+  .live .pending.justSaved,
+  .live .handoffNote.justSaved {
+    animation: pressIn 0.3s ease-out;
+  }
+  .live .justSaved .receiptSeal path,
+  .live .justSaved.handoffNote path {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 26;
+    animation: drawYarn 0.4s 0.1s ease forwards;
+  }
+}
+
+.live form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.live .pending strong {
+  display: flex;
+  align-items: center;
+}
+.live .current .stopHead strong {
+  color: var(--thread);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live .justSaved .verified svg {
+    animation: knotUp 0.38s ease-out;
+  }
+}
