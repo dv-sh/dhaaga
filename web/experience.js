@@ -146,8 +146,6 @@ function stepControls(container) {
     add('−', (n) => n - 1);
     group.append(input);
     add('+', (n) => n + 1);
-    if (min === 0) add('Zero', () => 0);
-    for (const n of [3, 5, 10]) if (max >= n) add('+' + n, (x) => x + n);
   }
 }
 function benchmark() {
