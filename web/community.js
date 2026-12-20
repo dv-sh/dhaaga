@@ -1,72 +1,109 @@
-// Illustrative contributions only. Volunteer deliveries fill the last four squares.
-const contributors=['Meera','Kabir','Aditi','Ishaan','Zoya','Tara','Aman','Reva','Nikhil','Arjun','Noor','Maya','Vihaan','Anjali','Riya','Veer','Sana','Rohan','Aditya','Naina','Neha','Karan','Ira','Ravi','Mira','Anya','Dev','Pari'];
-const letters=[
-  'The jackets arrived just before we opened for the evening. Thank you for sorting them by size.',
-  'We put the blankets on the beds before the night shift began. Thank you for making the trip.',
-  'We tucked a pair of socks into each winter kit. The woollen caps were a lovely surprise.',
-  'You brought enough blankets for the whole room. Thanks for helping us get ready for a cold night.'
-];
-const personalNotes=new Map();
-const textiles=[
-  ['#c44228','#ffbf83','#fff3c0'],['#244e3e','#aace97','#ffce6d'],
-  ['#edac32','#b13f29','#fff0c9'],['#9fadc6','#37385a','#ffe9d2'],
-  ['#f6c3aa','#a73728','#ffedcd'],['#793750','#f8ab87','#fff6d9'],
-  ['#acd4ba','#1f5141','#fff3ca']
-];
-function square(i){
-  const [base,ink,light]=textiles[(i*5+Math.floor(i/8)*2)%7];
-  const motif=[
-    '<path d="M50 9 61 39 91 50 61 61 50 91 39 61 9 50 39 39Z"/><path d="M16 16 50 31 84 16 69 50 84 84 50 69 16 84 31 50Z" fill="'+light+'"/><circle cx="50" cy="50" r="13"/>',
-    '<path d="M0 0H100L50 50 100 100H0L50 50Z"/><path d="M50 18 82 50 50 82 18 50Z" fill="'+light+'"/><circle cx="50" cy="50" r="12"/>',
-    '<path d="M50 86 15 50C-3 22 35 6 50 32 66 6 103 22 85 50Z"/><path d="M50 71 27 46Q20 22 50 44 81 22 73 46Z" fill="'+light+'"/>',
-    '<path d="M0 0Q50 0 50 50Q50 0 100 0Q100 50 50 50Q100 50 100 100Q50 100 50 50Q50 100 0 100Q0 50 50 50Q0 50 0 0"/><circle cx="50" cy="50" r="16" fill="'+light+'"/>',
-    '<path d="M50 0 100 50 50 100 0 50Z"/><path d="M50 17 83 50 50 83 17 50Z" fill="'+light+'"/><path d="M50 28 72 50 50 72 28 50Z"/>',
-    '<path d="M0 0H50V50H100V100H50V50H0Z"/><path d="M0 50 50 0 100 50 50 100Z" fill="'+light+'"/><path d="M50 20V80M20 50H80" stroke="'+ink+'" stroke-width="9"/>'
-  ][(i*5+Math.floor(i/8)*3)%6];
-  return `<svg viewBox="0 0 100 100" fill="${ink}" aria-hidden="true"><rect width="100" height="100" fill="${base}"/>${motif}<rect x="5" y="5" width="90" height="90" fill="none" stroke="#fff9e4" stroke-dasharray="6 4" opacity=".85" stroke-width="1.5"/></svg>`;
+// One illustrated panel for this drive. Only aggregate demo counts are public.
+const quiltGoal=32;
+const demoDeliveries=28;
+const missing=[9,22,12,19];
+
+function delhiQuilt(count){
+  const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
+  const buildings=repeat(24,i=>{
+    const y=320-(i*17%7)*10;
+    return `<g transform="translate(${40*i} ${y})"><path d="M0 90V0H40V90" fill="${['#764564','#9f5360','#623d61'][i%3]}"/><path d="M5 15H34M5 31H34" stroke="#fbb963" stroke-width="6" stroke-dasharray="6 5"/></g>`;
+  });
+  const stitches=repeat(32,i=>{
+    const unfinished=missing.indexOf(i)>=count && missing.includes(i);
+    return `<g transform="translate(${i%8*120} ${Math.floor(i/8)*135})">
+      ${unfinished?'<rect width="120" height="135" fill="#392f50"/><path d="M48 67h24M60 55v24" stroke="#dbc4ac" stroke-width="3"/>':''}
+      <rect x="3" y="3" width="114" height="129" rx="5" fill="none" stroke="#fff4ce" stroke-dasharray="5 4" stroke-width="1.4" opacity="${unfinished?.85:.36}"/>
+    </g>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="1920" height="1080" role="img" aria-label="Delhi after dark, a stitched panorama with Qutub Minar, India Gate and the Lotus Temple">
+  <defs>
+    <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 0H5M0 0V5" stroke="#fff5c6" opacity=".16"/><path d="M0 3H5M3 0V5" stroke="#250f37" opacity=".18"/>
+    </pattern>
+    <pattern id="hem" width="48" height="36" patternUnits="userSpaceOnUse">
+      <rect width="48" height="36" fill="#1b3e47"/><path d="M0 18 24 0 48 18 24 36Z" fill="#dd633c"/><path d="M12 18 24 8 36 18 24 28Z" fill="#ffda88"/>
+    </pattern>
+    <g id="tree"><path d="M0 10Q-56 10-16-70Q1-105 20-60Q56 10 0 10" fill="#27615b"/><path d="M0 20V-54M0-13l16-20M0-26l-13-15" stroke="#132f40" stroke-width="4"/></g>
+  </defs>
+  <rect width="960" height="540" fill="#302948"/>
+  <path fill="#624269" d="M0 185Q180 55 410 161T960 103V430H0Z"/>
+  <path fill="#b75763" d="M0 240Q205 300 400 198T960 220V400H0Z"/>
+  <path fill="#eb8052" d="M0 244Q126 177 424 258T960 217V400H0Z"/>
+  <circle cx="580" cy="173" r="99" fill="#ffc85c"/>
+  <path d="M0 292Q132 227 410 283T960 255V400H0Z" fill="#ffb452"/>
+  ${repeat(43,i=>`<circle cx="${(149*i+41)%959}" cy="${46+(29*i)%98}" r="${i%3+1}" fill="#ffe4ab"/>`)}
+  ${buildings}
+  <g fill="#da7249" stroke="#632f42" stroke-width="4">
+    <path d="M138 368 171 96H189L221 368Z"/>
+    ${repeat(5,i=>`<path d="M${164-i*6} ${112+i*51}h${32+i*12}l-4 12h-${24+i*12}Z" fill="#ffb860"/>`)}
+    <path d="M180 83v15M169 99q11-25 22 0Z"/>
+  </g>
+  <path fill="#26273d" d="M0 375Q250 316 500 366T960 347V540H0Z"/>
+  <g stroke="#7c383d" stroke-width="5">
+    <path d="M382 405V380H398V214H386V189H412V166H449V150H511V166H548V189H574V214H562V380H578V405H518V303a38 38 0 0 0-76 0v102Z" fill="#fa9c4e"/>
+    <path d="M386 212H574M410 221V379M550 221V379M420 184H540M411 367H438M522 367H550"/>
+    <path d="M422 330V298a58 58 0 0 1 116 0V330" stroke="#ffdc84" fill="none" stroke-dasharray="6 5"/>
+  </g>
+  <g transform="translate(773 365)" stroke="#823e51" stroke-width="4">
+    ${[-58,-32,0,32,58].map(a=>`<path transform="rotate(${a})" d="M0 0Q-60-53 0-137Q60-53 0 0" fill="${a?'#f8ab74':'#ffe4aa'}"/>`).join('')}
+    <path d="M-110 0H110" stroke="#ffce74" stroke-width="10"/>
+  </g>
+  ${[26,80,255,335,614,925,890].map((x,i)=>`<use href="#tree" transform="translate(${x} 386) scale(${1+i%3*.32})"/>`).join('')}
+  <path d="M0 389Q160 367 410 408T960 374V540H0Z" fill="#13484b"/>
+  <path d="M0 410Q314 505 521 432T960 421V540H0Z" fill="#162e3d"/>
+  <g transform="translate(300 427)">
+    <path d="M-300 36H660" stroke="#ce815f" stroke-width="7"/>
+    <path d="M0 30V0Q0-10 12-10H343Q364-10 374 30Z" fill="#ffdd9c"/>
+    ${repeat(15,i=>`<rect x="${9+23*i}" y="-3" width="17" height="15" rx="3" fill="#3c3250"/>`)}
+    <path d="M0 20H369" stroke="#dc503d" stroke-width="6"/>
+  </g>
+  <rect width="960" height="36" fill="url(#hem)"/><rect y="504" width="960" height="36" fill="url(#hem)"/>
+  ${stitches}<rect width="960" height="540" fill="url(#weave)"/></svg>`;
 }
 
 function showQuilt(){
   const rows=[...delivered].map(id=>routes[id]);
-  const pieces=contributors.map((name,i)=>({name,r:routes[i%4]}))
-    .concat(rows.map(r=>({name:'You',r,own:true})));
+  const total=demoDeliveries+rows.length;
+  const left=quiltGoal-total;
   $('h1').textContent='Community quilt';
-  $('#hero p').textContent=pieces.length+' deliveries across Delhi. Select a patch to read a shelter’s note.';
-  $('#art').innerHTML='<span>Winter drive / Delhi</span><small>Sample community and notes</small>';
-  $('#badges').innerHTML=`<div class="loom"><div id="fabric">
-    ${pieces.map(({name,r,own},i)=>`<button class="${own?'personal':''}" aria-label="${name}, ${r.to}" title="${name} to ${r.to}">${square(i)}</button>`).join('')}
-    ${'<span class="space" aria-hidden="true"></span>'.repeat(32-pieces.length)}
-    </div><div class="legend"><span>${rows.length===1?'One of these patches is yours.':rows.length?rows.length+' of these patches are yours.':'Complete a delivery to add your patch.'}</span>
-    ${rows.length?'<button id="own">Find my patches</button>':'<button id="browse">Find pickups</button>'}</div></div>
-    <aside id="letter" aria-live="polite"></aside>`;
-  const tiles=[...document.querySelectorAll('#fabric button')];
-  let selected;
-  function select(i){
-    selected=i;
-    const {r,name,own}=pieces[i];
-    tiles.forEach((b,j)=>b.ariaPressed=i===j);
-    $('#letter').innerHTML=`<div class="postmark">Delhi<br>Winter</div>
-      <div class="greeting">Dear ${own?'volunteer':name},</div><blockquote></blockquote>
-      <div class="signed">${r.to} Night Shelter</div>
-      <div class="parcel">${r.items}</div>
-      ${own?'<button id="editNote">Edit as shelter (demo)</button>':''}`;
-    $('#letter blockquote').textContent=personalNotes.get(i)||letters[r.id];
-    if(own) $('#editNote').onclick=()=>{
-      dialog.innerHTML='<form method="dialog"><h2 id="destination">Shelter thank-you note</h2><p>Local preview for this delivery only.</p><textarea aria-label="Note" required maxlength="160" rows="5"></textarea><button class="action" value="save">Save preview</button><button value="cancel" formnovalidate>Cancel</button></form>';
-      const input=dialog.querySelector('textarea');
-      input.value=$('#letter blockquote').textContent;
-      dialog.querySelector('form').onsubmit=e=>{
-        if(e.submitter.value==='save'){
-          if(!input.value.trim()){e.preventDefault();input.focus();return}
-          personalNotes.set(i,input.value.trim());select(i);
-        }
-      };
-      dialog.showModal();
-    };
-  }
-  tiles.forEach((b,i)=>b.onclick=()=>select(i));
-  if($('#own')) $('#own').onclick=()=>select(selected<contributors.length||selected===pieces.length-1?contributors.length:selected+1);
-  if($('#browse')) $('#browse').onclick=()=>switchTab(false);
-  select(rows.length?pieces.length-1:0);
+  $('#hero p').textContent='Delhi winter drive';
+  $('#art').textContent='28 sample deliveries included';
   renderKeepsakes(rows);
+  const art=delhiQuilt(rows.length);
+  $('#badges').innerHTML=`<div class="tapestry">${art}</div>
+    <div class="milestone" aria-live="polite">
+      <h2>Delhi after dark</h2>
+      <p>${left?'Every delivery stitches a missing piece into the skyline. Finish the quilt to unlock a wallpaper for everyone.':'The skyline is complete. Everyone in the drive can now take a copy home.'}</p>
+      <div class="tally"><b>${total} of ${quiltGoal}</b> deliveries</div>
+      <progress max="${quiltGoal}" value="${total}" aria-label="Deliveries completed"></progress>
+      <p>${left?left+' more '+(left===1?'delivery':'deliveries')+' to go.':'Goal reached.'} You added ${rows.length} ${rows.length===1?'piece':'pieces'}.</p>
+      <button id="reward" class="action">${left?(claimed.size?'Continue a pickup':'Find pickups'):'Save wallpaper'}</button>
+    </div>`;
+  $('#reward').onclick=()=>{
+    if(left){switchTab(claimed.size>0);return}
+    saveSkyline(art);
+  };
+}
+
+async function saveSkyline(art){
+  const image=new Image();
+  image.src=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'}));
+  try{
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=1920;canvas.height=1080;
+    canvas.getContext('2d').drawImage(image,0,0);
+    const link=document.createElement('a');
+    link.download='Dhaaga-Delhi-after-dark.png';
+    link.href=canvas.toDataURL('image/png');
+    link.click();
+  }catch{
+    const link=document.createElement('a');
+    link.download='Dhaaga-Delhi-after-dark.svg';
+    link.href=image.src;
+    link.click();
+  }finally{
+    setTimeout(()=>URL.revokeObjectURL(image.src),10000);
+  }
 }

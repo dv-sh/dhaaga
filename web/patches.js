@@ -30,7 +30,7 @@ function renderKeepsakes(rows){
   const earned=stamps.filter(s=>s[2](rows));
   // Only recommend badges achievable with one remaining pickup.
   const close=stamps.filter(s=>!s[2](rows)&&routes.some(r=>!rows.includes(r)&&s[2]([...rows,r]))).slice(0,2);
-  $('h2').textContent='Your badges';
+  $('.tools h2').textContent='Your badges';
   const icons=earned.map(s=>embroidery(s,rows)).join('');
   $('#list').innerHTML=`<div class="shelf">
     <div><h3>Earned (${earned.length})</h3><div class="pins">${icons||'Your earned badges will appear here.'}</div></div>
@@ -38,11 +38,8 @@ function renderKeepsakes(rows){
       ${close.map(s=>`<div><strong>${s[0]}</strong> &nbsp; ${s[1]}</div>`).join('')||'All four badges earned.'}</div>
     <button id="catalog">Browse all badges</button></div>
     <h2>My deliveries</h2>
-    ${rows.map((r,i)=>`<button class="record" data-index="${i}">${patch(r)}<span><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</span><u>Read note</u></button>`).join('')||'<p>No deliveries yet.</p>'}`;
-  document.querySelectorAll('.record').forEach(b=>b.onclick=()=>{
-    const tile=document.querySelectorAll('.personal')[b.dataset.index];
-    tile.click();tile.focus();$('#badges').scrollIntoView({block:'center'});
-  });
+    ${rows.map(r=>`<div class="record">${patch(r)}<span><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</span></div>`).join('')||'<p>No deliveries yet.</p>'}`;
+
   $('#catalog').onclick=()=>{
     dialog.classList.add('drawer');
     dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>

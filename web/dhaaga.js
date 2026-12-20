@@ -28,7 +28,7 @@ function renderDhaaga(all,shown,urgent){
     $('#find').ariaPressed=$('#mine').ariaPressed=false;
     $('#filters').hidden=true;
   }
-  if(journal)return showQuilt();
+  if(journal){paintWinter();return showQuilt()}
   $('h1').innerHTML=mine?'My pickups':urgent?
     urgent+' shelter'+(urgent===1?' needs':'s need')+'<br>help today.':'Winter pickups';
   $('#hero p').textContent='Starting from '+area.value+', New Delhi';
@@ -94,15 +94,15 @@ function openDhaaga(r){
   if(!dialog.open)dialog.showModal();
 }
 
-let winterTime='auto';
 function paintWinter(){
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
-  const phase=winterTime==='auto'?(hour>=18||hour<6?'night':hour>=16?'dusk':'mist'):winterTime;
-  $('#hero').dataset.phase=phase;
-  $('#art').innerHTML=`<img src="delhi.svg#${phase}" alt="">
-    <select id="light" aria-label="Delhi winter scene">
-    <option value="auto">Delhi time</option><option value="mist">Winter mist</option>
-    <option value="dusk">Sunset</option><option value="night">Nightfall</option></select>`;
-  $('#light').value=winterTime;
-  $('#light').onchange=e=>{winterTime=e.target.value;paintWinter();$('#light').focus()};
+  const time=$('#light').value;
+  const phase=time==='auto'?(hour>=18||hour<6?'night':hour>=16?'dusk':'mist'):time;
+  document.body.dataset.phase=phase;
+  if(!journal) $('#art').innerHTML=`<img src="delhi.svg#${phase}" alt="">`;
 }
+
+document.querySelector('#light').onchange=paintWinter;
+setInterval(()=>{
+  if(document.body.classList.contains('dhaaga') && $('#light').value==='auto') paintWinter();
+},60000);

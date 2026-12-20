@@ -1,37 +1,3 @@
-.dhaaga:not(.journal) #hero{
- position:relative;margin:22px 0 12px;padding:24px 3% 26px;border-radius:16px;
- background:linear-gradient(110deg,#edf1ea 20%,#d5dedb 70%,#eee5df)
-}
-.dhaaga:not(.journal) #hero[data-phase=dusk]{background:linear-gradient(120deg,#ffe8d0,#ffc495 70%,#ef966b)}
-.dhaaga:not(.journal) #hero[data-phase=night]{background:linear-gradient(115deg,#173931,#362f46);color:#fff6e5}
-.dhaaga:not(.journal) #hero[data-phase=night] p{color:#eee7db}
-.dhaaga:not(.journal) #hero h1{font-size:clamp(44px,4.5vw,68px)}
-#light{position:absolute;top:10px;right:15px;font-size:15px;font-weight:650}
-.journal #hero{padding:30px 0}
-.journal #hero h1{font-size:56px}
-.journal #hero p{margin-top:10px}
-.journal #art{width:auto;text-align:right;font-weight:700}
-.journal #art small{display:block;color:var(--muted);font-weight:400;font-size:16px}
-#badges:not([hidden]){display:grid;grid-template-columns:1.65fr 1fr;gap:5%;align-items:center;margin:10px 0 22px}
-#fabric{display:grid;grid-template-columns:repeat(8,1fr);background:#285444;padding:12px;border-radius:9px;box-shadow:0 7px 15px #21473520}
-#fabric button,#fabric .space{position:relative;aspect-ratio:1;min-height:0}
-#fabric button:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,#fff2 0 1px,#39190c12 1px 2px,transparent 2px 4px)}
-#fabric button:is(:hover,:focus-visible,[aria-pressed=true]){transform:rotate(-4deg) scale(1.1);z-index:1;outline:3px solid white;box-shadow:0 5px 10px #361d1755}
-#fabric button:focus-visible{outline:4px solid #ffdb58}
-#fabric svg{display:block;width:100%}
-#fabric .space{background:#e1e7dd;outline:1px dashed #6e9077;outline-offset:-5px}
-#fabric .personal:before{content:'You';position:absolute;bottom:0;right:0;font-weight:700;background:#183027;color:white;padding:1px 8px;font-size:14px}
-.legend,.shelf,.pins,.catalog figure{display:flex;align-items:center}
-.legend,.shelf{justify-content:space-between}
-.legend{margin-top:6px;color:var(--muted)}
-.legend button,#editNote,#catalog{font-weight:700;text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
-#letter{padding:34px 32px 22px;background:#ffedbc;color:#482a22;transform:rotate(1.6deg);box-shadow:0 6px 15px #74411920;position:relative;margin:0 8px 36px 0}
-#letter:before{content:'';position:absolute;top:-11px;left:34%;width:32%;height:26px;background:#edaf62a6;transform:rotate(-5deg)}
-#letter .greeting{font: bold 24px Georgia,serif;margin:0 0 18px}
-.postmark{float:right;transform:rotate(12deg);text-align:center;border:3px double;border-radius:50%;padding:11px 7px;color:#9a3f2b;text-transform:uppercase;font:bold 13px Georgia,serif}
-blockquote{margin:0 0 16px;font:21px/1.45 Georgia,serif;overflow-wrap:anywhere;white-space:pre-wrap}
-.signed{font-weight:700;font-size:18px}
-.parcel{margin-top:18px;border-top:1px dashed #a88a63;padding-top:12px}
 .journal .tools{padding-bottom:8px}
 .shelf{border-block:1px solid var(--line);padding:16px 0 20px;margin-bottom:30px;gap:18px}
 .shelf h3{margin:0 0 7px;font-size:19px}
@@ -42,16 +8,59 @@ blockquote{margin:0 0 16px;font:21px/1.45 Georgia,serif;overflow-wrap:anywhere;w
 .pins figcaption{font-size:0}
 .pins span{display:none}
 .pins b{font:600 14px Source,sans-serif;letter-spacing:0}
+.dhaaga{
+ --sky:#dee8e4;--base:#f1f4ee;--ink:#183f37;--muted:#435c56;--line:#b5c7be;
+ --accent:#155443;--on:#fff;--alert:#a4311c;--thread:#bc3d1c;--nav:#24433b;--navtext:#f6f8ec;
+ background:linear-gradient(180deg,var(--sky),var(--base) 76vh) fixed;
+ min-height:100vh;color:var(--ink)
+}
+.dhaaga[data-phase=dusk]{
+ --sky:#f7b995;--base:#fff0e4;--ink:#4d2430;--muted:#67433f;--line:#c49682;
+ --accent:#7d3130;--alert:#89261b;--thread:#992815;--nav:#552f38;--navtext:#ffdfc3
+}
+.dhaaga[data-phase=night]{
+ color-scheme:dark;--sky:#34304d;--base:#171929;--ink:#fff1dc;--muted:#d2c5d5;
+ --line:#635975;--accent:#ffbd75;--on:#322032;--alert:#ffac91;--thread:#ff9978;
+ --nav:#141523;--navtext:#efdfd2
+}
+.dhaaga nav{background:var(--nav);color:var(--navtext)}
+.dhaaga nav span{color:inherit}
+.dhaaga header{gap:4%}
+#light{font-size:16px;font-weight:600}
+.dhaaga option{background:var(--base);color:var(--ink)}
+.dhaaga .tabs button[aria-pressed=true]{text-decoration-color:var(--thread)}
+.dhaaga .brand g,.dhaaga .cord path,.dhaaga .journey path{stroke:var(--thread)}
+.dhaaga .cord circle{fill:var(--thread)}
+.dhaaga .journey li:before{border-color:var(--thread)}
+.dhaaga .journey li:first-of-type:before,.dhaaga .loaded li:nth-of-type(2):before{background:var(--thread)}
+.dhaaga #receipt{background:color-mix(in srgb,var(--base),var(--accent) 12%);color:var(--ink)}
+.dhaaga .trip:hover .action{filter:brightness(1.06)}
+.dhaaga #filters button,#catalog{border-color:color-mix(in srgb,var(--muted) 58%,var(--base))}
+.dhaaga #filters button:hover{border-color:var(--ink)}
+.dhaaga :focus-visible{outline-color:var(--thread)}
+.dhaaga #hero{padding:28px 0}
+.dhaaga #hero h1{font-size:clamp(44px,4.8vw,70px)}
+.journal #hero h1{font-size:52px}
+.journal #hero p{margin-top:8px}
+.journal #art{width:auto;color:var(--muted);align-self:end}
+#badges:not([hidden]){display:grid;grid-template-columns:1.8fr 1fr;gap:5%;align-items:center;margin-bottom:30px}
+.tapestry svg{width:100%;height:auto;display:block;border-radius:5px;box-shadow:0 8px 20px #24153526}
+.milestone h2{font:bold 34px Georgia,serif}
+.milestone p{font-size:18px;line-height:1.4;margin:10px 0 20px}
+.tally{margin-top:28px}
+.milestone progress{width:100%;height:10px;accent-color:var(--accent)}
+.milestone button{width:100%}
 .journal .record{width:100%;text-align:left}
-.record u{margin-left:auto}
+#catalog{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:5px}
 dialog.drawer{margin:auto 0 auto auto;height:100%;max-height:100%;border-radius:16px 0 0 16px}
 .catalog{max-height:65vh;overflow:auto;margin-top:24px}
 .catalog figure{gap:20px;margin:0;padding:20px 4px;border-top:1px solid var(--line)}
 .catalog svg{width:76px;flex:none}
 .catalog .pattern svg{filter:grayscale(.75)}
-.catalog span{display:block;font-weight:700;color:#974020}
-.catalog .earned span{color:#215f43}
-.journal dialog:not(.drawer) form{float:none}
-.journal textarea{font:inherit;padding:12px;width:100%;margin-top:14px}
-.journal dialog:not(.drawer) form button{width:100%;font-size:17px;height:auto}
+.catalog span{display:block;font-weight:700;color:var(--alert)}
+.catalog .earned span{color:var(--ink)}
 .journal footer{margin-top:26px}
+@media(prefers-reduced-motion:no-preference){
+ .dhaaga,.dhaaga nav,.dhaaga .action,.dhaaga button{transition:color .24s,background-color .24s}
+}
+.shelf,.pins,.catalog figure{display:flex;align-items:center}.shelf{justify-content:space-between}
