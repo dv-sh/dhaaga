@@ -16,15 +16,15 @@ let token = sessionStorage.getItem(tokenKey),
   coords = null,
   tab = 'available',
   busy = false;
-const phase = () => {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(
-      new Date(),
-    ),
-  );
-  document.body.dataset.phase = hour >= 18 || hour < 6 ? 'night' : hour >= 16 ? 'dusk' : 'mist';
-};
-phase();
+// The winter scene follows the selected theme, independent of the trip clock.
+function syncScene() {
+  document.body.dataset.phase = document.documentElement.dataset.appearance === 'light' ? 'mist' : 'night';
+}
+syncScene();
+new MutationObserver(() => {
+  syncScene();
+  drawScene(document.body.dataset.phase);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-appearance'] });
 function heading(title, description) {
   $('h1').textContent = title;
   $('#hero p').textContent = description;
@@ -686,7 +686,5 @@ window.addEventListener('DOMContentLoaded', () => {
       )
     )
       run('board');
-    phase();
-    drawScene(document.body.dataset.phase);
   }, 60000);
 });

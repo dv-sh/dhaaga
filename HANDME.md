@@ -6,6 +6,10 @@ The Mumbai stack `dhaaga-winter` runs the API on API Gateway, Lambda and DynamoD
 
 The project-local CLI is under `.local/awscli/Amazon/AWSCLIV2/aws.exe`. Temporary profile dhaaga was signed out after the checks. The private code bucket name is in `.local/deploy-bucket.txt`. No credentials belong in the repo. Amplify Hosting is a separate manual deployment in ap-south-1. The app name is dhaaga-winter and its branch is main. Amplify job 2 passed deployment and verification. The public site and localhost share the cloud drive. The separate SQLite fallback is local only. Use scripts/package-site.py with the stack API origin and publish the generated ZIP after frontend changes. Keep the HostedOrigin parameter set to the public origin during stack updates. The private Git repository is not connected to Amplify. Clean-browser checks passed for both sites, route review, and both centre dashboards. Include Amplify when reviewing resources for cleanup. AWS resources may incur charges. Close demo tabs after recording to stop polling. Review the stack, code bucket and Lambda logs when retiring the demo.
 
+## Appearance
+
+The live site defaults to dark mode with the night illustration. A manual light or dark choice persists in the browser and syncs across tabs. The scene follows the switch only. Delhi time still controls trip planning, opening hours and history dates.
+
 ## Current trip and history
 
 The live desktop app uses the tagline “Weaving warmth together”. The guest search takes only a starting point and destination. The server uses its default 20-minute allowance and motor travel estimate. It returns up to three guest summaries, with approximate areas for real stops and names for fictional ones. Phone numbers and street addresses stay off the public results. Signed-in volunteers can also filter by destination.

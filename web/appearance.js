@@ -1,8 +1,13 @@
 (() => {
   const root = document.documentElement;
   const key = 'dhaaga-appearance';
-  const pref = localStorage.getItem(key);
-  if (pref) root.dataset.appearance = pref;
+  const fallback = root.dataset.appearance;
+  function applyPreference(value) {
+    const theme = value === 'light' || value === 'dark' ? value : fallback;
+    if (theme) root.dataset.appearance = theme;
+    else delete root.dataset.appearance;
+  }
+  applyPreference(localStorage.getItem(key));
   document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.createElement('button');
     toggle.id = 'appearance';
@@ -36,8 +41,8 @@
       attributeFilter: ['class', 'data-phase'],
     });
     addEventListener('storage', (event) => {
-      if (event.key === key) {
-        root.dataset.appearance = event.newValue || '';
+      if (event.key === key || event.key === null) {
+        applyPreference(event.newValue);
         paint();
       }
     });
