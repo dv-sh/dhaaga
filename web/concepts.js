@@ -32,10 +32,11 @@ function render(){
   document.title = (fourth?'Dhaaga':'Blanket Run')+' | Volunteer design previews';
   $('#journal').hidden = !fourth;
   $('#light').hidden=!fourth;
+  motionButton.hidden=!fourth;
   if(!fourth) journal = false;
   document.body.classList.toggle('journal',journal);
-  $('#badges').hidden=!journal;
-  if(!journal) document.querySelector('#badges').replaceChildren();
+  $('#quiltProgress').hidden=!journal;
+  if(!journal) document.querySelector('#quiltProgress').replaceChildren();
   document.querySelector('#receipt')?.remove();
   document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+theme));
   $('#find').setAttribute('aria-pressed',!mine);
@@ -83,7 +84,7 @@ $('#list').onclick=e=>{
   const button = e.target.closest('.trip');
   if(!button)return;
   const r = routes[button.dataset.id];
-  if(document.body.classList.contains('dhaaga')) return openDhaaga(r);
+  if(document.body.classList.contains('dhaaga')) return openDhaaga(r,button);
   dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
     ${garment(r.id)}<h2 id="destination">${r.to} Night Shelter</h2>
     <p>${r.items} weighing ${r.kg} kg</p>

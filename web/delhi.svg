@@ -1,21 +1,22 @@
 <svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 260">
-<g id="mist"/><g id="dusk"/><g id="night"/>
+<g id="mist-still"/><g id="dusk-still"/><g id="night-still"/><g id="mist"/><g id="dusk"/><g id="night"/>
 <style>
-#night:target ~ .sun{display:none}
-#night:target ~ .skyline{fill:#775869}
-#night:target ~ .moon{display:inline}
-#mist:target ~ .sun{fill:#ffd79b}
-#dusk:target ~ .sun{fill:#f5783b}
-#mist:target ~ .haze,#dusk:target ~ .haze{display:inline}
-.moon,.haze{display:none}
-@media(prefers-reduced-motion:no-preference){
- .haze{animation:drift 10s ease-in-out infinite alternate}
- @keyframes drift{to{transform:translateX(34px)}}
-}
+:is(#night,#night-still):target ~ .sun{display:none}
+:is(#night,#night-still):target ~ .skyline{fill:#775869}
+:is(#night,#night-still):target ~ .moon{display:inline}
+:is(#mist,#mist-still):target ~ .sun{fill:#ffd79b}
+:is(#dusk,#dusk-still):target ~ .sun{fill:#f5783b}
+.moon{display:none}
 #yarn{display:none}
+:is(#night,#night-still):target ~ .birds{display:none}
+:is(#dusk,#dusk-still):target ~ .sun{transform:translateY(38px) scale(.84);transform-origin:418px 124px}
+@media(prefers-reduced-motion:no-preference){
+ :target:not([id$="-still"]) ~ g .scarf{animation:floatScarf 2.8s ease-in-out infinite alternate}
+ @keyframes floatScarf{to{d:path("M284 90C231 106 231 49 173 70S97 64 54 95")}}
+}
 :target ~ #yarn{display:inline}
 @media(prefers-reduced-motion:no-preference){
- :target ~ #yarn{animation:stitch 1.3s ease-out}
+ :target:not([id$="-still"]) ~ #yarn{animation:stitch 1.3s ease-out}
  @keyframes stitch{from{stroke-dashoffset:450}}
 }
 </style>
@@ -33,8 +34,8 @@
 <path d="M350 226v-23h12V97h-9V80h17V64h20V50h57v14h21v16h17v17h-10v106h12v23h-45v-82a24 24 0 00-48 0v82" fill="#c76638"/>
 <path d="M354 92h130m-115 8v96m99-96v96M391 58h55" fill="none" stroke="#963e27" stroke-width="5"/>
 <path d="M382 77h73" stroke="#ffcf8c" stroke-width="6"/>
-<path d="M194 60q12-3 18 6 1-11 15-14m69-21q9 0 13 6 3-10 12-10m180 18q10 0 14 7 6-12 16-11" stroke="#254139" fill="none" stroke-width="3"/>
-<path class="haze" d="M35 146H210M318 126H510M451 156H627M70 180H262" stroke="#fffefa" stroke-linecap="round" opacity=".55" stroke-width="12"/>
+<path class="birds" d="M194 60q12-3 18 6 1-11 15-14m69-21q9 0 13 6 3-10 12-10m180 18q10 0 14 7 6-12 16-11" stroke="#254139" fill="none" stroke-width="3"/>
+
 <use href="#tree" transform="translate(103 206) scale(.72)"/><use href="#tree" transform="translate(555 185) scale(1.44)"/><use href="#tree" transform="translate(605 210) scale(.73)"/>
 <path d="M4 239q80-43 163-20l286 1q99-67 203 15l-116 9H94" fill="#174638"/>
 <ellipse cx="294" cy="241" rx="204" ry="6" fill="#112f29"/>
@@ -52,8 +53,8 @@
 <path d="M263 70h32l3 10-7 1-1 13h-24" fill="#9f492b"/>
 <path d="M262 89q-17-8-5-28 18-22 42 4l-20 4-4 20" fill="#162f30"/>
 <path d="M253 70q9-40 46-13l4 10Z" fill="#f04a26"/>
-<path d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#e84324" stroke-width="19"/>
-<path d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#ffb62d" stroke-width="19" stroke-dasharray="4 23"/>
+<path class="scarf" d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#e84324" stroke-width="19"/>
+<path class="scarf" d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#ffb62d" stroke-width="19" stroke-dasharray="4 23"/>
 <rect x="151" y="111" width="76" height="47" rx="8" fill="#ffb536"/>
 <rect x="147" y="98" width="85" height="23" rx="10" fill="#f86234"/>
 <rect x="147" y="98" width="85" height="23" rx="10" fill="url(#knit)"/>

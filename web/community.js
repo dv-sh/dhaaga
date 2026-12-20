@@ -10,8 +10,8 @@ function delhiQuilt(count){
     return `<g transform="translate(${40*i} ${y})"><path d="M0 90V0H40V90" fill="${['#764564','#9f5360','#623d61'][i%3]}"/><path d="M5 15H34M5 31H34" stroke="#fbb963" stroke-width="6" stroke-dasharray="6 5"/></g>`;
   });
   const stitches=repeat(32,i=>{
-    const unfinished=missing.indexOf(i)>=count && missing.includes(i);
-    return `<g transform="translate(${i%8*120} ${Math.floor(i/8)*135})">
+    const unfinished=missing.indexOf(i)>=count;
+    return `<g data-piece="${i}" transform="translate(${i%8*120} ${Math.floor(i/8)*135})">
       ${unfinished?'<rect width="120" height="135" fill="#392f50"/><path d="M48 67h24M60 55v24" stroke="#dbc4ac" stroke-width="3"/>':''}
       <rect x="3" y="3" width="114" height="129" rx="5" fill="none" stroke="#fff4ce" stroke-dasharray="5 4" stroke-width="1.4" opacity="${unfinished?.85:.36}"/>
     </g>`;
@@ -69,9 +69,12 @@ function showQuilt(){
   $('h1').textContent='Community quilt';
   $('#hero p').textContent='Delhi winter drive';
   $('#art').textContent='28 sample deliveries included';
-  renderKeepsakes(rows);
+  $('.tools h2').textContent='My deliveries';
+  $('#list').innerHTML=rows.map(r=>`<div class="record">${patch(r)}
+    <span><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</span>
+    <span>Delivered</span></div>`).join('')||'<p>No deliveries yet.</p>';
   const art=delhiQuilt(rows.length);
-  $('#badges').innerHTML=`<div class="tapestry">${art}</div>
+  $('#quiltProgress').innerHTML=`<div class="tapestry">${art}</div>
     <div class="milestone" aria-live="polite">
       <h2>Delhi after dark</h2>
       <p>${left?'Every delivery stitches a missing piece into the skyline. Finish the quilt to unlock a wallpaper for everyone.':'The skyline is complete. Everyone in the drive can now take a copy home.'}</p>

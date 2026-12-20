@@ -46,7 +46,7 @@ function renderDhaaga(all,shown,urgent){
   if($('#reset')) $('#reset').onclick=()=>switchTab(false);
 }
 
-function openDhaaga(r){
+function openDhaaga(r,source){
   const hasLoad=collected.has(r.id);
   const action=!mine?'Claim pickup':hasLoad?'Confirm delivery':'Confirm collection';
   dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
@@ -73,13 +73,14 @@ function openDhaaga(r){
       collected.delete(r.id);
       claimed.delete(r.id);
       delivered.add(r.id);
-      dialog.close();$('#journal').click();$('#journal').focus();return;
+      dialog.close();$('#journal').click();$('#journal').focus();finishStitch(delivered.size);return;
     }
     dialog.close();
     render();
     const receipt=document.createElement('div');
     receipt.id='receipt';
     receipt.tabIndex=-1;
+    receipt.setAttribute('role','status');
     receipt.textContent=mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed. ';
     if(!mine){
       const link=document.createElement('button');
@@ -88,10 +89,11 @@ function openDhaaga(r){
       receipt.append(link);
     }
     $('#list').before(receipt);
+    confirmMotion(receipt);
     receipt.focus({preventScroll:true});
     receipt.scrollIntoView({block:'nearest'});
   };
-  if(!dialog.open)dialog.showModal();
+  dialog.showModal();expandFrom(source,dialog);
 }
 
 function paintWinter(){
@@ -99,7 +101,7 @@ function paintWinter(){
   const time=$('#light').value;
   const phase=time==='auto'?(hour>=18||hour<6?'night':hour>=16?'dusk':'mist'):time;
   document.body.dataset.phase=phase;
-  if(!journal) $('#art').innerHTML=`<img src="delhi.svg#${phase}" alt="">`;
+  if(!journal) drawScene(phase);
 }
 
 document.querySelector('#light').onchange=paintWinter;
