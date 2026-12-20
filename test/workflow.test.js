@@ -153,3 +153,40 @@ test('scheduler compares trips, reserves bundles, and lets a volunteer add items
   assert.deepEqual(delivered.data.requests.filter((request) => request.shelter === shelter)
     .map(({ delivered, reserved }) => [delivered, reserved]), [[5, 0], [7, 0], [4, 0], [2, 0]]);
 });
+
+test('sized stock stays distinct in manual pickups, planning, alternatives and delivery', async context => {
+  const api = await startServer(context, ':memory:');
+  const shelter = 'Size test shelter';
+  const stock = (location, size, total) => api('/api/stock', { location, item: 'Jackets', size, total });
+  assert.equal((await stock('Near', 'wrong', 9)).status, 400);
+  await stock('Near', 'S', 10);
+  await stock('Near', '', 10);
+  await stock('Far', 'm', 2);
+  await stock('Far', 'L', 3);
+  const { data } = await api('/api/requests', { shelter, items: [
+    { item: 'Jackets', size: 'M', needed: 3 },
+    { item: 'Jackets', size: 'L', needed: 2 },
+  ] });
+  const medium = data.requests.find(row => row.size === 'M');
+  const wrong = data.stock.find(row => row.size === 'S');
+  assert.equal((await api('/api/pickups', {
+    stock_id: wrong.id, request_id: medium.id, quantity: 1, travel_minutes: 4
+  })).status, 400);
+  const times = [{location:'Near', minutes:1}, {location:'Far', minutes:12}];
+  const plan = (await api('/api/plans/preview', {shelter,times})).data;
+  assert.equal(plan.covered, 4);
+  assert.equal(plan.trips[0].location, 'Far');
+  assert.deepEqual(plan.shortages, [{item:'Jackets', size:'M', quantity:1}]);
+  const confirmed = await api('/api/plans/confirm', {shelter,times,token:plan.token});
+  const job = confirmed.data.pickups.find(p => p.shelter === shelter);
+  assert.deepEqual(job.items.map(line => line.size), ['M','L']);
+  assert.ok(!job.routeOptions.some(o=>o.location==='Near'));
+  const path = '/api/pickups/'+job.id;
+  const volunteer = 'Sam';
+  assert.equal((await api(path+'/claim',{volunteer})).status,200);
+  const large = data.stock.find(row=>row.size==='L');
+  assert.equal((await api(path+'/add-item',{volunteer,stock_id:large.id,request_id:medium.id,quantity:1})).status,400);
+  const done = await api(path+'/deliver',{volunteer});
+  assert.equal(done.data.requests.find(r=>r.id===medium.id).delivered,2);
+  assert.equal(done.data.stock.find(row=>row.id===large.id).available,1);
+});

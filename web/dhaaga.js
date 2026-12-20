@@ -23,6 +23,8 @@ function threadPath(){
 }
 
 function renderDhaaga(all,shown,urgent){
+  const waiting=delivered.size-shownPieces;
+  $('#journal').textContent='Community quilt'+(!journal&&waiting?' ('+waiting+')':'');
   $('#journal').ariaPressed=journal;
   if(journal){
     $('#find').ariaPressed=$('#mine').ariaPressed=false;
@@ -42,7 +44,7 @@ function renderDhaaga(all,shown,urgent){
       <span class="urgency">${collected.has(r.id)?'In transit':r.today?'<em>Needed today</em>':'Flexible'}</span>
       <span class="time"><b>${r.minutes} min</b>${!mine && r===all[0]?'<u title="Shortest estimated total trip from your area">Fastest for you</u>':'Total trip'}</span>
       <span class="action">${mine?'Continue':'View pickup'}</span></button>`).join('') ||
-      '<p>No pickups here yet.</p><button id="reset">'+(mine?'Find pickups':'Clear filters')+'</button>';
+      (mine?'<p>You have no active pickups.</p>':'<p>No matching pickups.</p>')+'<button id="reset">'+(mine?'Find pickups':'Clear filters')+'</button>';
   if($('#reset')) $('#reset').onclick=()=>switchTab(false);
 }
 
@@ -56,6 +58,7 @@ function openDhaaga(r,source){
   dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
     ${patch(r)}<h2 id="destination">${r.to} Night Shelter</h2>
     <p>${r.items} weighing ${r.kg} kg</p>
+    ${r.sizes ? `<div class="packing">${r.sizes.map(line=>`<div>${line}</div>`).join('')}</div>` : ''}
     <div class="journey ${hasLoad?'loaded':''}">
       <svg viewBox="0 0 40 150" preserveAspectRatio="none" aria-hidden="true">
         <path pathLength="100" d="M18 25C54 45 -16 49 18 75S-12 103 18 125"/>
@@ -66,14 +69,14 @@ function openDhaaga(r,source){
     </ol></div>
     <p>Full trip estimate &nbsp; <b>${r.minutes} min</b></p>
     ${hasLoad?slider:`<button class="action">${action} (preview)</button>`}
-    ${mine&&!hasLoad?'<button class="guard" id="release"><span>Hold 2 seconds to release</span></button>':''}`;
+    ${mine&&!hasLoad?'<button class="guard" id="release"><span>Hold to cancel</span></button>':''}`;
   if($('#release'))guardPickup($('#release'),()=>{
     claimed.delete(r.id);
     dialog.close();
     switchTab(false);
 
 
-    announcePickup(r.from+' pickup released. It’s available again.');
+    announcePickup(r.from+' pickup cancelled. It’s available again.');
   });
   function advance(){
     if(!dialog.open)return;
@@ -83,7 +86,10 @@ function openDhaaga(r,source){
       collected.delete(r.id);
       claimed.delete(r.id);
       delivered.add(r.id);
-      dialog.close();$('#journal').click();$('#journal').focus();finishStitch(delivered.size);return;
+      dialog.close();
+      render();
+      announcePickup('Delivered to '+r.to+' Night Shelter. Thank you!');
+      return;
     }
     dialog.close();
     render();

@@ -1,5 +1,5 @@
 const { createHash, randomUUID } = require("node:crypto");
-const { getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES } = require("./scheduler");
+const { itemKey, sizeOf, getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES } = require("./scheduler");
 const { locations: delhi, startingAreas } = require("./delhi-demo");
 
 const MAX_LABEL_LENGTH = 100;
@@ -48,6 +48,16 @@ function findRecord(records, id, name) {
   return record;
 }
 
+const clothingSizes = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+
+function requestedSize({ size }) {
+  if (size === undefined || size === "") return {};
+  if (typeof size !== "string" || !clothingSizes.includes(size.trim().toUpperCase())) {
+    throw new WorkflowError(400, "Choose a listed clothing size or leave it blank.");
+  }
+  return { size: size.trim().toUpperCase() };
+}
+
 function addStock(state, body) {
   const total = positiveInteger(body, "total");
   const weight = Object.hasOwn(body, "unit_weight_grams") ? positiveInteger(body, "unit_weight_grams") : null;
@@ -55,6 +65,7 @@ function addStock(state, body) {
     id: randomUUID(),
     location: requiredText(body, "location"),
     item: requiredText(body, "item"),
+    ...requestedSize(body),
     total,
     available: total,
     ...(weight === null ? {} : { unit_weight_grams: weight }),
@@ -87,6 +98,7 @@ function addRequestLine(state, shelter, body, dueDate) {
     id: randomUUID(),
     shelter,
     item: requiredText(body, "item"),
+    ...requestedSize(body),
     needed: positiveInteger(body, "needed"),
     reserved: 0,
     delivered: 0,
@@ -188,8 +200,8 @@ function createPickup(state, body) {
   }
   const stock = findRecord(state.stock, requiredText(body, "stock_id"), "Stock entry");
   const request = findRecord(state.requests, requiredText(body, "request_id"), "Shelter request");
-  if (stock.item.toLowerCase() !== request.item.toLowerCase()) {
-    throw new WorkflowError(400, "The stock item must match the shelter's requested item.");
+  if (itemKey(stock) !== itemKey(request)) {
+    throw new WorkflowError(400, "The item and size must match the shelter request.");
   }
   reserve(stock, request, quantity);
   state.pickups.push({
@@ -201,7 +213,7 @@ function createPickup(state, body) {
     volunteer: null,
     location: stock.location,
     shelter: request.shelter,
-    item: stock.item,
+    item: stock.item, ...sizeOf(stock),
     ...(travel === undefined ? {} : { minutes: travel + HANDLING_MINUTES }),
   });
 }
@@ -213,7 +225,7 @@ function alternativeLines(state, pickup, location) {
   for (const line of pickup.items) {
     let remaining = line.quantity;
     for (const stock of state.stock) {
-      if (!available.has(stock.id) || stock.item.toLowerCase() !== line.item.toLowerCase()) continue;
+      if (!available.has(stock.id) || itemKey(stock) !== itemKey(line)) continue;
       const quantity = Math.min(remaining, available.get(stock.id));
       if (quantity <= 0) continue;
       lines.push({ ...line, stock_id: stock.id, quantity });
@@ -263,7 +275,7 @@ function requestInfo(state, pickup, today) {
 
 function presentState(state) {
   const today = todayInDelhi();
-  return { ...state, startingAreas, pickups: state.pickups.map((pickup) => ({
+  return { ...state, clothingSizes, startingAreas, pickups: state.pickups.map((pickup) => ({
     ...pickup, ...requestInfo(state, pickup, today), ...carryInfo(state, pickupLines(pickup)),
     routeOptions: routeOptions(state, pickup),
   })) };
@@ -337,16 +349,16 @@ function addToPickup(state, pickup, body) {
   const stock = findRecord(state.stock, requiredText(body, "stock_id"), "Stock entry");
   const request = findRecord(state.requests, requiredText(body, "request_id"), "Shelter request");
   if (stock.location !== pickup.location || request.shelter !== pickup.shelter ||
-      stock.item.toLowerCase() !== request.item.toLowerCase()) {
+      itemKey(stock) !== itemKey(request)) {
     throw new WorkflowError(400, "An extra item must match this pickup’s collection point and shelter.");
   }
   reserve(stock, request, quantity);
   const items = pickup.items || [{
-    stock_id: pickup.stock_id, request_id: pickup.request_id, item: pickup.item, quantity: pickup.quantity,
+    stock_id: pickup.stock_id, request_id: pickup.request_id, item: pickup.item, ...sizeOf(pickup), quantity: pickup.quantity,
   }];
   const existing = items.find((line) => line.stock_id === stock.id && line.request_id === request.id);
   if (existing) existing.quantity += quantity;
-  else items.push({ stock_id: stock.id, request_id: request.id, item: request.item, quantity });
+  else items.push({ stock_id: stock.id, request_id: request.id, item: request.item, ...sizeOf(request), quantity });
   pickup.items = items;
 }
 

@@ -183,7 +183,7 @@ function renderCoordinator() {
         <header class="panel-head"><h2>Collection stock</h2><button class="secondary" data-action="stock">Add stock</button></header>
         ${state.stock.map((stock) => `
           <div class="entry">
-            <div><strong>${escapeHtml(stock.location)}</strong><span class="entry-note">${escapeHtml(stock.item)}</span></div>
+            <div><strong>${escapeHtml(stock.location)}</strong><span class="entry-note">${escapeHtml(itemLabel(stock))}</span></div>
             <div class="number"><strong>${stock.available} of ${stock.total}</strong><span class="metric-label">available</span></div>
           </div>`).join("") || '<p class="empty">No collection stock yet.</p>'}
       </section>
@@ -191,7 +191,7 @@ function renderCoordinator() {
         <header class="panel-head"><h2>Shelter requests</h2><button class="secondary" data-action="request">Add request</button></header>
         ${state.requests.map((request) => `
           <div class="entry">
-            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(request.item)}, ${request.reserved} reserved</span>
+            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(itemLabel(request))}, ${request.reserved} reserved</span>
               ${request.due_date ? `<span class="entry-note">Due ${escapeHtml(request.due_date)}</span>` : ""}</div>
             <div class="number"><strong>${request.delivered} of ${request.needed}</strong><span class="metric-label">delivered</span></div>
           </div>`).join("") || '<p class="empty">No open shelter requests yet.</p>'}
@@ -338,18 +338,26 @@ function renderRouteTime(route, fastest, closest) {
     : '<span class="entry-note">Not estimated</span>';
 }
 
-function bundleLine({ item, quantity }) {
-  return `${quantity} × ${escapeHtml(item)}`;
+function variantKey({ item, size }) {
+  return JSON.stringify([item.toLowerCase(), size || ""]);
+}
+
+function itemLabel({ item, size }) {
+  return size ? item + " (" + size + ")" : item;
+}
+
+function bundleLine({ item, quantity, size }) {
+  return `${quantity} × ${escapeHtml(itemLabel({ item, size }))}`;
 }
 
 function availableExtras(pickup) {
   return state.requests.filter((request) => request.shelter === pickup.shelter &&
     request.needed > request.reserved + request.delivered).flatMap((request) =>
     state.stock.filter((stock) => stock.location === pickup.location && stock.available > 0 &&
-      stock.item.toLowerCase() === request.item.toLowerCase()).map((stock) => ({
+      variantKey(stock) === variantKey(request)).map((stock) => ({
       stock_id: stock.id,
       request_id: request.id,
-      item: request.item,
+      item: itemLabel(request),
       quantity: Math.min(stock.available, request.needed - request.reserved - request.delivered)
     })));
 }
@@ -409,8 +417,15 @@ function openEditor(title, markup, label, save) {
   (firstField || document.querySelector("#editor-title")).focus({ preventScroll: true });
 }
 
+function clothingField() {
+  if (!state.clothingSizes) return "";
+  return `<label class="field">Size<select name="size"><option value="">Unsized</option>
+    ${state.clothingSizes.map(size => `<option>${escapeHtml(size)}</option>`).join("")}
+  </select></label>`;
+}
+
 function createStock() {
-  openEditor("Add collection stock", field("Collection point", "location") + field("Item", "item") +
+  openEditor("Add collection stock", field("Collection point", "location") + field("Item", "item") + clothingField() +
     field("Quantity", "total", "number") +
     '<label class="field">Approximate weight per item in grams (optional)<input name="unit_weight_grams" type="number" min="1" max="100000" step="1"></label>',
     "Add stock", ({ unit_weight_grams, ...values }) =>
@@ -419,13 +434,15 @@ function createStock() {
 }
 
 function createRequest() {
-  const row = () => `<div class="request-line">${field("Item", "item")} ${field("Quantity needed", "needed", "number")}</div>`;
+  const row = () => `<div class="request-line">${field("Item", "item")}${clothingField()} ${field("Quantity needed", "needed", "number")}</div>`;
   openEditor("Add shelter request", field("Shelter", "shelter") +
     '<label class="field">Needed by (optional)<input name="due_date" type="date"></label>' +
+    (state.clothingSizes ? "<p>Add a separate line for each size. Unsized matches only unsized stock.</p>" : "") +
     `<div id="request-lines">${row()}</div><button class="secondary" id="add-request-line" type="button">Add another item</button>`,
   "Add request", ({ shelter, due_date }) => {
     const items = Array.from(fields.querySelectorAll(".request-line"), (line) => ({
       item: line.querySelector('[name="item"]').value,
+      size: line.querySelector('[name=size]')?.value,
       needed: Number(line.querySelector('[name="needed"]').value)
     }));
     return change("/requests", { shelter, items, ...(due_date ? { due_date } : {}) }, "Shelter request added.");
@@ -460,8 +477,8 @@ function planner(preselected = "", previousTimes = []) {
   const showTimes = () => {
     const shelter = shelterField.value;
     const items = new Set(openRequests.filter((request) => request.shelter === shelter)
-      .map((request) => request.item.toLowerCase()));
-    locations = [...new Set(state.stock.filter((stock) => stock.available > 0 && items.has(stock.item.toLowerCase()))
+      .map((request) => variantKey(request)));
+    locations = [...new Set(state.stock.filter((stock) => stock.available > 0 && items.has(variantKey(stock)))
       .map(({ location }) => location))];
     const sample = state.schedulerDemo?.shelter === shelter ? state.schedulerDemo.times : [];
     const savedTimes = shelter === preselected ? previousTimes : [];
@@ -549,7 +566,7 @@ function offerExtras(id) {
 
 function schedulePickup() {
   const requests = state.requests.filter((record) => record.needed > record.reserved + record.delivered);
-  const matches = (record, request) => record.item.toLowerCase() === request.item.toLowerCase();
+  const matches = (record, request) => variantKey(record) === variantKey(request);
   const stock = state.stock.filter((record) => record.available > 0 &&
     requests.some((request) => matches(record, request)));
   if (!stock.length || !requests.length) {
@@ -558,7 +575,7 @@ function schedulePickup() {
   }
   openEditor("Schedule pickup",
     selectField("Collection stock", "stock_id", stock.map((record) => ({
-      id: record.id, text: `${record.location} (${record.available} ${record.item} available)`
+      id: record.id, text: `${record.location} (${record.available} ${itemLabel(record)} available)`
     }))) +
     selectField("Shelter request", "request_id", []) + field("Quantity", "quantity", "number") +
     '<label class="field">Collection to shelter travel minutes (optional)<input name="travel_minutes" type="number" min="1" max="1440" step="1"></label>',
@@ -579,7 +596,7 @@ function schedulePickup() {
     const record = stock.find(({ id }) => id === stockSelect.value);
     const options = record ? requests.filter((request) => matches(record, request)).map((request) => ({
       id: request.id,
-      text: `${request.shelter} (${request.needed - request.reserved - request.delivered} ${request.item} unallocated)`
+      text: `${request.shelter} (${request.needed - request.reserved - request.delivered} ${itemLabel(request)} unallocated)`
     })) : [];
     requestSelect.innerHTML = selectOptions("Choose shelter request", options);
     quantityInput.removeAttribute("max");

@@ -2,14 +2,16 @@ const HANDLING_MINUTES = 8;
 const MAX_POINTS = 12;
 
 const outstanding = (request) => request.needed - request.delivered - request.reserved;
-const itemKey = (item) => item.toLowerCase();
+// Unsized stock is a separate variant, never a wildcard.
+const itemKey = ({ item, size }) => JSON.stringify([item.toLowerCase(), size || ""]);
+const sizeOf = ({ size }) => size ? { size } : {};
 
 function getSites(stock, requests) {
   const items = new Set(requests.filter((request) => outstanding(request) > 0)
-    .map((request) => itemKey(request.item)));
+    .map((request) => itemKey(request)));
   const sites = new Map();
   for (const entry of stock) {
-    if (entry.available <= 0 || !items.has(itemKey(entry.item))) continue;
+    if (entry.available <= 0 || !items.has(itemKey(entry))) continue;
     if (!sites.has(entry.location)) sites.set(entry.location, []);
     sites.get(entry.location).push(entry);
   }
@@ -27,10 +29,10 @@ function allocate(requests, sites) {
       let available = stock.available;
       for (const request of requests) {
         if (!available) break;
-        if (itemKey(stock.item) !== itemKey(request.item)) continue;
+        if (itemKey(stock) !== itemKey(request)) continue;
         const quantity = Math.min(available, remaining.get(request.id));
         if (!quantity) continue;
-        lines.push({ stock_id: stock.id, request_id: request.id, quantity, item: request.item });
+        lines.push({ stock_id: stock.id, request_id: request.id, quantity, item: request.item, ...sizeOf(request) });
         available -= quantity;
         covered += quantity;
         remaining.set(request.id, remaining.get(request.id) - quantity);
@@ -43,7 +45,7 @@ function allocate(requests, sites) {
     }
   }
   const shortages = requests.filter((request) => remaining.get(request.id) > 0)
-    .map((request) => ({ item: request.item, quantity: remaining.get(request.id) }));
+    .map((request) => ({ item: request.item, ...sizeOf(request), quantity: remaining.get(request.id) }));
   return { trips, covered, minutes, shortages };
 }
 
@@ -64,4 +66,4 @@ function optimize(requests, sites) {
   return { ...best, nearest: { minutes: nearest.minutes, trips: nearest.trips.length } };
 }
 
-module.exports = { getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES };
+module.exports = { itemKey, sizeOf, getSites, optimize, outstanding, MAX_POINTS, HANDLING_MINUTES };

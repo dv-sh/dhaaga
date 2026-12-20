@@ -1,12 +1,12 @@
 const $ = selector => document.querySelector(selector);
 const area = $('#area');
 const routes = [
-  ['Saket', 'Malviya Nagar', '5 jackets, 4 caps', 3.2, [3,13,24], 13, true],
+  ['Saket', 'Malviya Nagar', '5 jackets, 4 caps', 3.2, [3,13,24], 13, true, ['Jackets — 2 medium, 2 large, 1 XL','Caps — 4 one size']],
   ['Green Park', 'Hauz Khas', '6 blankets', 5.7, [14,8,15], 9, true],
-  ['CR Park', 'Kalkaji', '12 pairs of socks, 6 caps', 1.8, [14,20,14], 12, false],
+  ['CR Park', 'Kalkaji', '12 pairs of socks, 6 caps', 1.8, [14,20,14], 12, false, ['Socks — 7 pairs medium, 5 pairs large','Caps — 6 one size']],
   ['IIT Delhi', 'Lodhi Colony', '20 blankets', 19, [18,4,19], 22, false],
-].map(([from,to,items,kg,approach,ride,today],id) => ({
-  from,to,items,kg,approach,ride,today,id,
+].map(([from,to,items,kg,approach,ride,today,sizes],id) => ({
+  from,to,items,kg,approach,ride,today,sizes,id,
   get start(){ return approach[area.selectedIndex] },
   get minutes(){ return this.start + 8 + ride }
 }));

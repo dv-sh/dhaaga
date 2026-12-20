@@ -1,6 +1,7 @@
 // One illustrated panel for this drive. Only aggregate demo counts are public.
 const quiltGoal=32;
 const demoDeliveries=28;
+let shownPieces=0;
 const missing=[9,22,12,19];
 
 function delhiQuilt(count){
@@ -62,6 +63,20 @@ function delhiQuilt(count){
   ${stitches}<rect width="960" height="540" fill="url(#weave)"/></svg>`;
 }
 
+// Small textile studies for later campaigns. They don't count toward this drive.
+function futureQuilt(rose){
+  const sky=rose?'#b64857':'#275166';
+  const ground=rose?'#f49b65':'#71b1a5';
+  const motif=rose?'M0 65H12V42H22V30L30 19 38 30V42H48V65H60V100H0Z':
+    'M0 96 30 25 60 96Z';
+  return `<svg viewBox="0 0 720 400" aria-hidden="true">
+    <rect width="720" height="400" fill="${sky}"/>
+    <circle cx="${rose?135:530}" cy="100" r="64" fill="#ffcc73"/>
+    ${Array.from({length:12},(_,i)=>`<path d="${motif}" transform="translate(${60*i} 85) scale(1 ${2+i%3*.5})" fill="${ground}"/>`).join('')}
+    <path d="M0 25H720M0 375H720" stroke="#f6d193" stroke-width="18" stroke-dasharray="18 12"/>
+  </svg>`;
+}
+
 function showQuilt(){
   const rows=[...delivered].map(id=>routes[id]);
   const total=demoDeliveries+rows.length;
@@ -74,7 +89,12 @@ function showQuilt(){
     <span><b>${r.from} ${threadPath()} ${r.to} Night Shelter</b><br>${r.items}</span>
     <span>Delivered</span></div>`).join('')||'<p>No deliveries yet.</p>';
   const art=delhiQuilt(rows.length);
-  $('#quiltProgress').innerHTML=`<div class="tapestry">${art}</div>
+  $('#quiltProgress').innerHTML=`<div class="series">
+    <div class="upcoming far">${futureQuilt(false)}</div>
+    <div class="upcoming near">${futureQuilt(true)}</div>
+    <div class="tapestry">${art}</div>
+    <div class="nextQuilts">Coming next &nbsp; Jaipur at dawn &nbsp; / &nbsp; Srinagar in winter</div>
+  </div>
     <div class="milestone" aria-live="polite">
       <h2>Delhi after dark</h2>
       <p>${left?'Every delivery stitches a missing piece into the skyline. Finish the quilt to unlock a wallpaper for everyone.':'The skyline is complete. Everyone in the drive can now take a copy home.'}</p>
@@ -83,6 +103,14 @@ function showQuilt(){
       <p>${left?left+' more '+(left===1?'delivery':'deliveries')+' to go.':'Goal reached.'} You added ${rows.length} ${rows.length===1?'piece':'pieces'}.</p>
       <button id="reward" class="action">${left?(claimed.size?'Continue a pickup':'Find pickups'):'Save wallpaper'}</button>
     </div>`;
+  // Create all the covers before the first paint, then stitch them in delivery order.
+  const unseen=rows.length-shownPieces;
+  for(let i=0;i<unseen;i++)finishStitch(shownPieces+i+1,i);
+  if(unseen){
+    $('.tally').setAttribute('role','status');
+    $('.tally').insertAdjacentText('afterbegin',unseen+' new '+(unseen===1?'piece':'pieces')+' added. ');
+  }
+  shownPieces=rows.length;
   $('#reward').onclick=()=>{
     if(left){switchTab(claimed.size>0);return}
     saveSkyline(art);

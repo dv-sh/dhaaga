@@ -69,14 +69,13 @@ function confirmMotion(node){
   spring(node,[{transform:'scale(.993)'},{transform:'scale(1.002)'},{transform:'none'}],330);
 }
 
-function finishStitch(count){
+function finishStitch(count,order){
   const frame=document.querySelector('.tapestry');
   const fabric=frame.querySelector('svg');
   const index=missing[count-1];
   const square=fabric.querySelector(`[data-piece="${index}"]`);
   const status=document.querySelector('.tally');
-  status.setAttribute('role','status');
-  status.insertAdjacentText('afterbegin','Delivered. ');
+
   if(paused)return;
 
   // Lift the actual illustrated tile out of the final image, leaving a temporary hole.
@@ -88,9 +87,11 @@ function finishStitch(count){
   const crop=fabric.cloneNode(true);
   crop.setAttribute('viewBox',`${x*120} ${y*135} 120 135`);
   crop.querySelector('defs').remove();
+  crop.querySelectorAll('.temporaryHole').forEach(node=>node.remove());
   tile.append(crop);
   const hole=document.createElementNS('http://www.w3.org/2000/svg','rect');
   for(const [key,val] of Object.entries({width:120,height:135,fill:'#392f50'}))hole.setAttribute(key,val);
+  hole.classList.add('temporaryHole');
   square.prepend(hole);
   frame.append(tile);
   const dx=frame.clientWidth*(.5-(x+.5)/8);
@@ -100,7 +101,7 @@ function finishStitch(count){
     {transform:`translate(${dx}px,${dy}px) rotate(-7deg) scale(1.55)`,opacity:1,offset:.25},
     {transform:`translate(${dx*.53}px,${dy*.5-46}px) rotate(4deg) scale(1.27)`,offset:.62},
     {transform:'none',boxShadow:'0 0 0 transparent'}
-  ],{duration:890,easing:'ease-in-out'});
+  ],{duration:840,delay:order*530,fill:'backwards',easing:'ease-in-out'});
   const settle=()=>{hole.remove();tile.remove()};
   flight.oncancel=settle;
   flight.onfinish=()=>{
