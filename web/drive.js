@@ -340,7 +340,19 @@ function showItems(id) {
   );
   if (confirm) $('#received').onclick = () => run('receive', { id }, 'Delivery confirmed');
 }
-const hours = (c) => (c.allDay ? 'Open all day' : c.opens + '–' + c.closes + ' IST');
+function localTime(time) {
+  const [h, m] = time.split(':');
+  return (Number(h) % 12 || 12) + ':' + m + (Number(h) < 12 ? ' am' : ' pm');
+}
+const hours = (c) =>
+  c.allDay
+    ? 'Open 24 hours'
+    : localTime(c.opens) + ' – ' + localTime(c.closes) + (c.closes < c.opens ? ' next day' : '');
+function stopHours(c, stop, done = false) {
+  const soon = !done && !c.allDay && stop?.slack <= 30;
+  const warning = soon ? (stop.slack < 0 ? 'May close before you finish. Call first' : 'Closes soon') : '';
+  return `<div class="stopHours"><span>${c.allDay ? hours(c) : 'Open ' + hours(c)}</span>${warning ? `<span class="closingSoon">${icon('clock')}${warning}</span>` : ''}</div>`;
+}
 function centreTrip(j) {
   const tel = (n) => (data.user.demo ? esc(n) : '<a href="tel:+91' + esc(n) + '">+91 ' + esc(n) + '</a>');
   const verified = j.status === 'delivered';
@@ -523,13 +535,13 @@ function contacts(site) {
   return `<details><summary>Contact ${esc(site.person)}</summary><div class="phones">Primary ${phone(site.phone)}<br>Alternate ${phone(site.alternate)}
     ${site.demo ? '<br>Sample numbers only' : ''}</div></details>`;
 }
-function itinerary(stops, items, step) {
+function itinerary(stops, items, step, callFirst) {
   return stops
     .map((stop, i) => {
       const c = centre(stop.id);
-      return `<li class="${i < step ? 'past' : i === step ? 'current' : ''}">${threadMark(i, step, stops.length, true)}<div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Picked up' : stop.arrival || 'Check hours'}</strong></div>
-     <small>${esc(c.address)} / ${hours(c)}</small>
-     ${i >= step && stop.slack <= 15 ? '<em>' + (stop.slack < 0 ? 'Call ahead about the delay' : stop.slack + ' min left before closing') + '</em>' : ''}
+      return `<li class="${i < step ? 'past' : i === step ? 'current' : ''}">${threadMark(i, step, stops.length, true)}<div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Picked up' : callFirst || !stop.arrival ? 'Call first' : 'Arrive ' + localTime(stop.arrival)}</strong></div>
+     <small>${esc(c.address)}</small>
+     ${stopHours(c, callFirst ? null : stop, i < step)}
      ${itemList(i < step ? 'Picked up' : c.role === 'collection' ? 'Pick up here' : 'Deliver here', c.role === 'collection' ? items.filter((l) => l.site === c.id) : items)}
      <small>${stop.ride ? `${stop.ride} min travel${stop.wait ? ' + ' + stop.wait + ' min waiting' : ''} + ${stop.service} min at the centre` : 'Call to check the time'}</small>${contacts(c)}</li>`;
     })
@@ -551,6 +563,10 @@ function routeDetails(r) {
       option
         ? `<section class="detour">
       <label class="tick"><input type="checkbox" id="extra"> Add ${esc(centre(option.via).name)} (+${option.extra} min)</label>
+      <div id="extraHours">${stopHours(
+        centre(option.via),
+        option.stops.find((s) => s.id === option.via),
+      )}</div>
       <details id="extraPreview"><summary>View ${itemCount(option.lines)} at this stop</summary>
       ${itemList('Extra pickup', option.lines)}
       ${option.saved > 0 ? `<small>Saves about ${option.saved} min compared with two trips.</small>` : ''}
@@ -580,6 +596,7 @@ function routeDetails(r) {
     }
     if (option) {
       $('#extraPreview').hidden = include;
+      $('#extraHours').hidden = include;
       $('#extraLoad').hidden = !include;
     }
     const stops = include ? [...r.stops.slice(0, r.step || 0), ...option.stops] : r.stops;
@@ -592,7 +609,7 @@ function routeDetails(r) {
     const preview = () => {
       const base = owned ? r.lines : chosen(r.lines, 'load');
       const items = include ? [...base, ...chosen(option.lines, 'extraLoad')] : base;
-      $('#stops').innerHTML = itinerary(stops, items, r.step || 0);
+      $('#stops').innerHTML = itinerary(stops, items, r.step || 0, r.callFirst && !include);
       for (const key of ['load', 'extraLoad', 'replacementLoad']) {
         const group = $('#' + key);
         if (group)

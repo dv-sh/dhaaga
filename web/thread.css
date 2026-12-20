@@ -889,3 +889,31 @@ html:not([data-appearance]) .live[data-phase='night'] {
   color: var(--ink);
   border: 1px dashed var(--muted);
 }
+
+.live .stopHours {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-weight: 650;
+  margin: 7px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.live .closingSoon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  font-size: 14px;
+  font-weight: 750;
+  background: color-mix(in srgb, var(--thread) 12%, var(--sheet));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--thread) 65%, var(--sheet));
+  border-radius: 7px;
+}
+.live .closingSoon svg {
+  width: 17px;
+  height: 17px;
+  color: var(--thread);
+}

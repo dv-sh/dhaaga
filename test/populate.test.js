@@ -31,3 +31,26 @@ test('Delhi fixtures preserve existing data and reconcile stock, claims and rece
     assert.ok(r.reserved + r.delivered <= r.needed);
   }
 });
+
+test('Delhi centres have individual hours and old demo hours upgrade only once', () => {
+  const s = initialDrive();
+  populate(s);
+  const centres = s.users.filter((u) => u.role !== 'volunteer');
+  assert.ok(centres.every((c) => !c.allDay && c.opens && c.closes && c.opens !== c.closes));
+  assert.ok(centres.some((c) => c.closes < c.opens));
+  const old = {
+    delhiExpansion: 1,
+    users: [
+      { demo: true, id: 'saket', role: 'collection', allDay: true },
+      { demo: true, id: 'winter-1', role: 'shelter', opens: '08:00', closes: '20:00', allDay: true },
+      { demo: true, id: 'green', role: 'shelter', opens: '06:00', closes: '18:00', allDay: true },
+      { demo: false, id: 'malviya', role: 'collection', allDay: true },
+    ],
+  };
+  assert.equal(populate(old), true);
+  assert.equal(old.users[0].closes, '16:30');
+  assert.equal(old.users[1].allDay, false);
+  assert.equal(old.users[2].allDay, true);
+  assert.equal(old.users[3].opens, undefined);
+  assert.equal(populate(old), false);
+});

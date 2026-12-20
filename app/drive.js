@@ -1,3 +1,4 @@
+const { demoHours } = require('./demo-hours');
 const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
@@ -90,7 +91,7 @@ function initialDrive() {
       person,
       address,
       coords: [lat, lon],
-      allDay: true,
+      ...demoHours(id),
       demo: true,
       phone: '00000000' + String(state.users.length * 2 + 1).padStart(2, '0'),
       alternate: '00000000' + String(state.users.length * 2 + 2).padStart(2, '0'),

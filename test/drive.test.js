@@ -5,6 +5,8 @@ const { visit, timeline, offers, areas } = require('../app/routing');
 
 function fixture() {
   let state = initialDrive();
+  // Keep the booking tests independent of wall-clock time. Window tests use real shifts.
+  for (const site of state.users) if (site.role !== 'volunteer') site.allDay = true;
   const store = {
     read: () => structuredClone(state),
     update(fn) {

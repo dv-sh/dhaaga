@@ -36,15 +36,11 @@ const variants = [
 ];
 const phone = (n) => '000000' + String(n).padStart(4, '0');
 const byRole = (state, role) => state.users.filter((u) => u.demo && u.role === role);
-const hours = [
-  ['08:00', '20:00'],
-  ['09:30', '21:30'],
-  ['17:00', '02:00'],
-  ['07:00', '18:30'],
-];
+const { demoHours, upgradeDemoHours } = require('./demo-hours');
 const ist = (ms) => new Date(ms + 330 * 60000).toISOString().slice(0, 16);
 function populate(state, now = Date.now()) {
-  if (state.delhiExpansion === 1) return false;
+  const upgraded = upgradeDemoHours(state);
+  if (state.delhiExpansion === 1) return upgraded;
   const drivers = [];
   names.forEach((name, i) => {
     const u = {
@@ -66,7 +62,7 @@ function populate(state, now = Date.now()) {
       const suffix = source
         ? ['Collection Hub', 'Winter Depot', 'Community Desk', 'Donation Store']
         : ['Night Shelter', 'Relief Home', 'Family Shelter', 'Community Kitchen'];
-      const [opens, closes] = hours[i % hours.length];
+
       state.users.push({
         id: 'winter-' + n,
         role: source ? 'collection' : 'shelter',
@@ -75,9 +71,7 @@ function populate(state, now = Date.now()) {
         person: contacts[n],
         address: ['Gate 1, ', 'Block B, ', 'Market entrance, ', 'Community hall, '][n % 4] + area,
         coords: [lat, lon],
-        opens,
-        closes,
-        allDay: i < 6 || i % 3 === 0,
+        ...demoHours('winter-' + n),
         grace: n % 3 === 1,
         phone: phone(100 + 2 * n),
         alternate: phone(101 + 2 * n),
