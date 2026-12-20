@@ -248,11 +248,16 @@ test('urgent deadline blocks risky additions, then expired stock leaves offers',
   await assert.rejects(dev('claim', direct), { status: 409 });
 });
 
-test('guest preview is aggregate only and signing up for sample routes hides personal info', async () => {
+test('guest preview lists up to three trips without contact details and signing up for sample routes hides personal info', async () => {
   const { api, demo, read } = fixture();
   const plan = { end: 'Connaught Place', mode: 'motor', budget: 15 };
   const result = await api('preview', { plan });
-  assert.deepEqual(result, { count: 2, minutes: 9, sample: true });
+  const { trips, ...summary } = result;
+  assert.deepEqual(summary, { count: 2, minutes: 9, sample: true });
+  assert.equal(trips.length, 2);
+  assert.equal(trips[0].from, 'Saket Collection Centre');
+  for (const trip of trips)
+    assert.deepEqual(Object.keys(trip).sort(), ['added', 'from', 'items', 'minutes', 'to']);
   assert.equal(read().sessions.length, 0);
   assert.equal((await api('preview', { plan: { ...plan, budget: 1 } })).count, 0);
   const { token } = await api('register', {
@@ -402,4 +407,50 @@ test('mid-trip edits protect both stops and show each part of the delivery separ
   assert.equal(done.waitingConfirmation, 0);
   assert.equal(done.reserved, 0);
   await assert.rejects(green('inventory', { ...change, version: 1, quantity: 2 }), { status: 409 });
+});
+
+test('history records each actual pickup, scoped item counts, delivery and confirmation', async () => {
+  const { demo } = fixture();
+  const dev = await demo('volunteer'),
+    saket = await demo('saket'),
+    green = await demo('green'),
+    other = await demo('kalkaji');
+  const r = (await dev()).offers[0];
+  const booked = (await dev('claim', { ...r, ...bundle(r) })).jobs[0];
+  const first = (await dev('advance', { ...current(booked), counts: [4] })).jobs[0];
+  const pickup = (await saket()).history[0];
+  assert.equal(pickup.status, 'picked');
+  assert.deepEqual(
+    pickup.lines.map((l) => l.quantity),
+    [4],
+  );
+  assert.equal(pickup.shortages[0].quantity, 1);
+  assert.equal(pickup.phone, undefined);
+  const next = (await dev('advance', current(first))).jobs[0];
+  const waiting = await dev('advance', current(next));
+  assert.equal(waiting.history[0].status, 'awaiting');
+  const receipt = (await green('receive', { id: next.id })).history[0];
+  assert.equal(receipt.status, 'delivered');
+  assert.deepEqual(
+    receipt.events.map((e) => e.label),
+    [
+      'Booked',
+      'Picked up at Saket Collection Centre',
+      'Picked up at Malviya Nagar Desk',
+      'Delivered',
+      'Confirmed',
+    ],
+  );
+  assert.ok(receipt.events.every((e) => Number.isFinite(e.time)));
+  assert.equal((await other()).history.length, 0);
+  assert.equal((await saket()).history[0].lines.length, 1);
+});
+test('a cancellation stays in history without leaving an active booking', async () => {
+  const { demo } = fixture();
+  const dev = await demo('volunteer');
+  const r = (await dev()).offers[0];
+  const booked = (await dev('claim', r)).jobs[0];
+  const after = await dev('release', current(booked));
+  assert.equal(after.jobs.length, 0);
+  assert.equal(after.history[0].events.at(-1).label, 'Cancelled');
 });

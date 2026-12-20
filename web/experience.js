@@ -10,6 +10,7 @@ const places = [
 let previewSample;
 function icon(type) {
   const paths = {
+    phone: 'M5 3h4l2 5-3 2a17 17 0 0 0 6 6l2-3 5 2v4q0 2-3 2A19 19 0 0 1 3 6q0-3 2-3Z',
     bell: 'M5 10a7 7 0 1 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7 M10 21q2 2 4 0',
     quiet: 'M3 3l18 18 M8 5a7 7 0 0 1 11 5v4 M5 9c0 6-2 6-2 8h14 M10 21q2 2 4 0',
     clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
@@ -56,10 +57,8 @@ function welcome() {
  <form id="guest">
  ${originField()}
  <label>Going to<select name="end">${options(plan.end || 'Connaught Place')}</select></label>
- <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
- <label>Extra minutes<input type="number" required name="budget" min="0" max="180" value="${plan.budget ?? 20}"></label>
  <button class="action">Find pickups</button></form>
- <div class="resultsLine"><div id="found" role="status">Check your route before signing up.</div></div></section>
+ <div class="resultsLine"><div id="found" role="status"></div></div></section>
  <section class="try"><div class="demoHeading"><h2>Try the Delhi demo</h2>${button('Browse all accounts', 'directory')}</div>
  <div><b>Volunteer</b>${button('Volunteer as Dev', 'demo', 'volunteer')}${button('Volunteer as Tara', 'demo', 'second')}</div>
  <div><b>Collection centre</b>${button('Saket', 'demo', 'saket')}${button('Malviya Nagar', 'demo', 'malviya')}${button('Lajpat Nagar', 'demo', 'lajpat')}</div>
@@ -67,7 +66,6 @@ function welcome() {
   const guest = $('#guest'),
     found = $('#found');
   const origin = wireOrigin(guest);
-  guest.elements.mode.value = plan.mode || 'motor';
   let version = 0;
   guest.oninput = () => {
     version++;
@@ -75,7 +73,7 @@ function welcome() {
     plan = {};
     area = 'Saket';
     coords = null;
-    found.textContent = 'Check your route before signing up.';
+    found.textContent = '';
   };
   guest.onsubmit = async (e) => {
     e.preventDefault();
@@ -84,28 +82,27 @@ function welcome() {
     if (!origin.ready()) return;
     area = v.origin === 'device' ? area : v.origin;
     coords = origin.position();
-    plan = { end: v.end, mode: v.mode, budget: Number(v.budget) };
+    plan = { end: v.end };
     found.textContent = 'Checking routes…';
     try {
       const res = await api('preview');
       if (version !== id || !guest.isConnected || token) return;
       previewSample = res.sample;
-      const time = res.minutes === 1 ? '1 minute' : res.minutes + ' minutes';
-      const extra =
-        res.minutes > 0
-          ? (res.count === 1 ? 'This trip' : 'The quickest trip') + ' adds about ' + time + '.'
-          : res.count === 1
-            ? 'No extra time needed.'
-            : 'The quickest trip adds no extra time.';
-      const more = Math.min(10, 180 - plan.budget);
-      found.innerHTML = res.count
-        ? `${icon('check')}<div><b>${res.count} trip${res.count === 1 ? '' : 's'} found</b><small>${extra}</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
-        : `${icon('box')}<div><b>No trips found</b><small>Try a different route.</small></div>${more ? `<button class="outline" id="widen">Allow ${more} more ${more === 1 ? 'minute' : 'minutes'}</button>` : ''}`;
-      if ($('#widen'))
-        $('#widen').onclick = () => {
-          guest.elements.budget.value = plan.budget + more;
-          guest.requestSubmit();
-        };
+      found.innerHTML = res.trips?.length
+        ? `<div class="nearby">
+        <h2>On your way</h2>
+        ${res.trips
+          .map(
+            (t) => `<div class="sampleRoute">
+          <div>${esc(t.from)} <span class="threadMark">→</span> ${esc(t.to)}</div>
+          <span>${t.items} ${t.items === 1 ? 'item' : 'items'}</span>
+          <strong>${t.added > 0 ? '+' + t.added + ' min' : 'No extra time'}</strong>
+        </div>`,
+          )
+          .join('')}
+        <div class="joinTrips"><button class="action" data-do="register">Sign up to book</button>${button('Sign in', 'login')}</div>
+      </div>`
+        : `${icon('box')}<b>No trips on this route yet</b>`;
     } catch (error) {
       if (id === version) found.textContent = error.message;
     }

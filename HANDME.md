@@ -1,5 +1,11 @@
 # Blanket Run handoff
 
+## Current trip and history
+
+The live desktop app uses the tagline “Weaving warmth together”. The guest search takes only a starting point and destination. The server uses its default 20-minute allowance and motor travel estimate. It returns up to three guest summaries, with approximate areas for real stops and names for fictional ones. Phone numbers and street addresses stay off the public results. Signed-in volunteers can also filter by destination.
+
+After booking, `web/active.js` displays a threaded route, current items, quantity editor, contact and single-click pickup or delivery controls directly on the board. Expand another stop for its details. Keep hold-to-cancel and hold-to-skip. The slider is only part of the older concept preview. An earlier unconfirmed delivery belongs in Trip history. All three roles can search and filter that view. `historyFor` in `app/drive.js` only includes trips for the signed-in participant. New pickups, skips and cancellations record their times. Old records show only available timestamps. Dates are Delhi local time.
+
 ## Centre booking alerts
 
 `web/bookings.js` checks the signed-in centre’s own board every five seconds and when the tab becomes visible. A BroadcastChannel message with no booking details also triggers an immediate check across tabs in the same browser. Alerts use the centre’s own item count and arrival time. The first board load treats existing jobs as known, except a booking just made in the same tab. Session storage remembers active IDs and the queue per centre. Viewing, dismissing or cancelling clears an alert. Booking sounds can be muted with the bell. Browser audio requires interaction. Closed tabs do not receive push notifications.
@@ -12,7 +18,7 @@ Use common words such as “Picked up” and “Delivered”. Show when the cent
 
 ## Trip item lists
 
-In the live app, use `itemList` in `web/drive.js` for all trip details. It groups matching items by name, age group, urgency and deadline for display only. Each pickup shows its own quantities. The last stop shows the combined delivery. Keep missing items separate from totals and keep collection centres limited to their own lines in `app/drive.js`. Only a receiving centre with an unconfirmed drop-off can confirm a delivery.
+In the live app, use `groupedItems` in `web/drive.js` for trip lists. It groups matching items by name, age group, urgency and deadline for display only. Each pickup shows its own quantities. The last stop shows the combined delivery. Keep missing items separate from totals and keep collection centres limited to their own lines in `app/drive.js`. Only a receiving centre with an unconfirmed drop-off can confirm a delivery.
 
 To check this locally, use a fresh in-memory demo. Book both pickups from Saket and Malviya Nagar with Dev. Enter 4 of 5 jackets, collect all caps and socks, then drop off. Green Park should see 15 items and one missing jacket. Confirm and check Dev’s completed trip.
 
@@ -24,7 +30,7 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 
 ## Current pilot — start here
 
-- Guest search automatically uses sample data until a registered receiving centre exists. The result labels demo trips. Registered volunteers can switch from the account menu. The quantity shown as delivered requires centre confirmation. For each item, centreRows splits the internal reserved count into waiting for pickup, on the way and waiting for centre confirmation. Editing available stock only affects new trips. The minimum request total is delivered plus booked. Volunteer tabs still need a refresh to see centre changes.
+- Guest search automatically uses sample data until a registered receiving centre exists. The result shows trip summaries. Registered volunteers can switch from the account menu. The quantity shown as delivered requires centre confirmation. For each item, centreRows splits the internal reserved count into waiting for pickup, on the way and waiting for centre confirmation. Editing available stock only affects new trips. The minimum request total is delivered plus booked. Volunteer tabs still need a refresh to see centre changes.
 
 
 - The 3009 sample drive has been populated with 77 fictional accounts. On the signed-out page use Browse all accounts. The route list searches centre names, items and age groups and shows ten more results at a time. Public directory data is limited to demo identities, roles and trip status.
@@ -40,7 +46,7 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 - app/drive.js validates load and extraLoad in preview order against the current line signatures. Keep pre-claim partial loads separate from physically missing stock at collection. Test with two volunteers. app/simulation.js has a deterministic comparison accessible from Routing benchmark in the footer. Batch optimization is simulation-only. See DELIVERY.md for assumptions.
 
 
-- Current account workflow uses volunteer primary mobile and optional alternate, one active trip, ten-minute on-screen reminder, journey budget, travel mode, per-line IST deadlines, actual collection counts and centre-confirmed receipts. The state sequence is claimed → awaiting → delivered. Released and short trips never count as received. No auto-expiry. Refresh another role’s tab for cross-account changes. See DELIVERY.md for a worked example. Capacity and packing readiness are intentionally deferred.
+- Current account workflow uses volunteer primary mobile and optional alternate, one active trip, ten-minute on-screen reminder, automatic route matching, per-line IST deadlines, actual collection counts and centre-confirmed receipts. The state sequence is claimed → awaiting → delivered. Released and short trips never count as received. No auto-expiry. Centre tabs update automatically. Refresh a volunteer tab to see changes from the centre. See DELIVERY.md for a worked example. Capacity and packing readiness are intentionally deferred.
 - web/appearance.js and appearance.css share the light and dark preference across the pilot, public desk and concepts. Test with node --test and an isolated database. Check both themes, partial counts, receipt authorization and deadline cutoffs after routing changes.
 
 

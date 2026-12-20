@@ -1,5 +1,6 @@
 // Scoped to one open pickup. No click handler commits a guarded action.
 function guardPickup(button, complete, slide=false){
+  const inDialog=!!button.closest('dialog');
   const duration=2000;
   const lifetime=new AbortController();
   const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:lifetime.signal});
@@ -18,7 +19,7 @@ function guardPickup(button, complete, slide=false){
     paint(0);
   }
   function commit(){
-    if(!active||!dialog.open||!button.isConnected||document.hidden)return reset();
+    if(!active||inDialog!==dialog.open||!button.isConnected||document.hidden)return reset();
     lifetime.abort();
     reset();
     complete();
@@ -99,7 +100,8 @@ function guardPickup(button, complete, slide=false){
   listen(window,'blur',reset);
   listen(document,'visibilitychange',reset);
   listen(dialog,'cancel',reset);
-  listen(dialog,'close',()=>{reset();lifetime.abort()});
+  if(inDialog)listen(dialog,'close',()=>{reset();lifetime.abort()});
+  return ()=>{reset();lifetime.abort()};
 }
 
 function pickupSelectors(){

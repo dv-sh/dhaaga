@@ -57,6 +57,8 @@ async function api(action, body = {}) {
   return result;
 }
 function signOut() {
+  stopGuard?.();
+  stopGuard = undefined;
   token = null;
   plan = {};
   $('#notice').replaceChildren();
@@ -101,6 +103,7 @@ async function run(action, payload = {}, message = '') {
         j.status === 'delivered' &&
         data?.jobs?.some((prev) => prev.id === j.id && prev.status === 'awaiting'),
     );
+    if (action === 'advance' && !payload.counts) tab = 'mine';
     data = result;
     $('#toast').replaceChildren();
 
@@ -117,12 +120,16 @@ async function run(action, payload = {}, message = '') {
     render();
     bookingAlerts.update(action);
     say('');
-    if (message && !(action === 'advance' && !payload.counts)) flash(message);
+    if (message) flash(message);
     markChange(action, payload);
+    if (['claim', 'advance', 'detour', 'release', 'replace', 'skip'].includes(action)) {
+      window.scrollTo(0, 0);
+      $('#currentCentre')?.focus({ preventScroll: true });
+    }
     if (confirmed && data.user.role === 'volunteer') {
       const receipt = board.querySelector('[data-receipt="' + confirmed.id + '"]');
       receipt?.classList.add('justSaved');
-      flash('Delivery confirmed');
+      flash('Delivery confirmed by ' + centre(confirmed.to).name);
     }
     return true;
   } catch (error) {
@@ -291,7 +298,7 @@ const itemCount = (items) => {
   const n = items.reduce((sum, l) => sum + l.quantity, 0);
   return n + (n === 1 ? ' item' : ' items');
 };
-function itemList(label, items) {
+function groupedItems(items) {
   const groups = new Map();
   for (const l of items) {
     if (!l.quantity) continue;
@@ -300,8 +307,11 @@ function itemList(label, items) {
     if (row) row.quantity += l.quantity;
     else groups.set(key, { ...l });
   }
-  if (!groups.size) return `<p class="noItems">${esc(label)} — 0 items</p>`;
-  const rows = [...groups.values()].sort(urgentFirst);
+  return [...groups.values()].sort(urgentFirst);
+}
+function itemList(label, items) {
+  const rows = groupedItems(items);
+  if (!rows.length) return `<p class="noItems">${esc(label)} — 0 items</p>`;
   const sized = rows.some((l) => l.size);
   return `<table class="packing">
     <caption><span>${esc(label)}</span><span>${itemCount(rows)}</span></caption>
@@ -395,6 +405,7 @@ function itemProgress(row) {
  <span>${row.delivered} of ${row.needed} delivered</span>${counts.length ? '<small>' + counts.join(' / ') + '</small>' : ''}`;
 }
 function centreBoard() {
+  if (tab === 'mine') return showTripHistory();
   const u = data.user;
   heading(u.name, (supply() ? 'Collection centre' : 'Donation centre') + ' / ' + hours(u));
   board.innerHTML = `<div class="bar"><h2>${supply() ? 'Stock available' : 'Items you need'}</h2>
@@ -414,27 +425,22 @@ function centreBoard() {
     <h2 class="upcomingTitle">${supply() ? 'Planned pickups' : 'Incoming deliveries'}</h2>
     ${
       data.jobs
-        .filter((j) => j.status !== 'delivered')
+        .filter((j) => ['claimed', 'awaiting'].includes(j.status) && !(supply() && j.collected))
         .map(centreTrip)
         .join('') || '<p>No trips yet.</p>'
     }
-    ${
-      data.jobs.some((j) => j.status === 'delivered')
-        ? '<h2 class="upcomingTitle">Past deliveries</h2>' +
-          data.jobs
-            .filter((j) => j.status === 'delivered')
-            .reverse()
-            .map(centreTrip)
-            .join('')
-        : ''
-    }`;
+`;
 }
 function render() {
+  stopGuard?.();
+  stopGuard = undefined;
   const volunteer = data.user.role === 'volunteer';
+  const booked = volunteer && data.jobs.some((j) => j.status === 'claimed');
   $('#tabs').innerHTML = volunteer
-    ? `<button aria-pressed="${tab === 'available'}" data-do="available">Find pickups</button>
-    <button aria-pressed="${tab === 'mine'}" data-do="mine">My pickups (${data.jobs.filter((j) => ['claimed', 'awaiting'].includes(j.status)).length})</button>`
-    : '';
+    ? `<button aria-pressed="${tab === 'available'}" data-do="available">${booked ? 'Current trip' : 'Find pickups'}</button>
+    <button aria-pressed="${tab === 'mine'}" data-do="mine">Trip history</button>`
+    : `<button aria-pressed="${tab === 'available'}" data-do="available">Dashboard</button>
+    <button aria-pressed="${tab === 'mine'}" data-do="mine">Trip history</button>`;
   accountTools(data.user);
   if (volunteer) volunteerBoard();
   else centreBoard();
@@ -449,15 +455,13 @@ function journey() {
     'Deliver on my way',
     `${originField()}
  <label>Where are you going?<select name="end"><option value="">No destination</option>${places.map((p) => '<option ' + (plan.end === p ? 'selected' : '') + '>' + p + '</option>').join('')}</select></label>
- <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
- <div id="budget">${field('Extra minutes I can spare', 'budget', plan.budget ?? 20, 'number', 'min="0" max="180"')}</div>
- <small>Includes time to wait, pick up and deliver items.</small>`,
+`,
     async (v) => {
       if (!origin.ready()) return;
       const prev = { plan, coords, area };
       coords = origin.position();
       if (!coords) area = v.origin;
-      plan = { mode: v.mode, end: v.end, budget: Number(v.budget) };
+      plan = { end: v.end };
       if (!(await run('board'))) {
         plan = prev.plan;
         area = prev.area;
@@ -467,62 +471,26 @@ function journey() {
     'Find matching trips',
   );
   const origin = wireOrigin($('#edit'));
-  const end = $('[name=end]');
-  $('[name=mode]').value = plan.mode || 'motor';
-  end.onchange = () => ($('#budget').hidden = !end.value);
-  end.onchange();
 }
 function volunteerBoard() {
   const mine = tab === 'mine';
   const active = data.jobs.find((j) => j.status === 'claimed');
-  const rows = mine ? [] : data.offers;
+  if (active && !mine) {
+    showActiveTrip(active);
+    return;
+  }
+  if (mine) return showTripHistory();
+  const rows = data.offers;
   heading(
-    mine ? 'My pickups' : active ? 'Your pickup' : 'Deliver winter supplies',
-    escName() +
-      (data.user.demo || data.user.sample ? ' / Demo' : '') +
-      ' / ' +
-      (coords ? 'Using your location' : 'Starting from ' + area),
+    'Deliver winter supplies',
+    escName() + ' / ' + (coords ? 'Using your location' : 'Starting from ' + area),
   );
-  const controls =
-    mine || active
-      ? ''
-      : `<div class="locations">${button(coords ? 'Update location' : 'Use my location', 'gps')}${button(plan.end ? 'Change route' : 'Deliver on my way', 'journey')}</div>`;
-  board.innerHTML = `<div class="bar"><h2>${mine ? 'Your stops' : active ? 'Delivery progress' : 'Available routes'}</h2>${controls}</div>
-   ${
-     mine || active
-       ? ''
-       : `<div class="settings">${icon('pin')}<select id="start" aria-label="Starting area">${coords ? '<option selected disabled>Current location</option>' : ''}${places.map((a) => '<option ' + (!coords && area === a ? 'selected' : '') + '>' + a + '</option>').join('')}</select>
-   ${plan.end ? `<span>→ ${esc(plan.end)} / +${plan.budget} min max</span><button data-do="clear">Clear</button>` : ''}
-</div>`
-   }
-   ${active ? tripTicket(active) : ''}
-    ${!mine && data.jobs.some((j) => j.status === 'awaiting') ? `<button class="handoffNote" data-do="mine">${icon('check')} Delivered <span>Waiting for the centre to confirm</span></button>` : ''}
-    ${active?.overdue ? '<p class="error">Running late? Call the centre. If you can’t go, cancel the trip.</p>' : ''}
-    ${
-      mine
-        ? data.jobs
-            .filter((j) => j.status === 'awaiting')
-            .map(
-              (j) =>
-                `<div class="row pending tripDetails"><span class="receiptSeal">${icon('check')}</span><div><b>Delivered</b><small>${title(j)}</small><small>${itemCount(j.lines)}</small></div><strong>${icon('clock')}Waiting for the centre to confirm</strong>${button('View items', 'items', j.id)}</div>`,
-            )
-            .join('')
-        : ''
-    }
-    ${active ? '' : mine ? (data.jobs.length ? '' : emptyState('No active pickups', 'Find pickups', 'available')) : rows.length ? '<div id="routes"></div>' : emptyState('No matching trips', 'Change route', 'journey')}
-    ${
-      mine && data.jobs.some((j) => j.status === 'delivered')
-        ? '<h2 class="upcomingTitle">Completed</h2>' +
-          data.jobs
-            .filter((r) => r.status === 'delivered')
-            .sort((a, b) => b.receivedAt - a.receivedAt)
-            .map(
-              (r) =>
-                `<div class="row tripDetails" data-receipt="${esc(r.id)}"><div><b>${title(r)}</b><small>${new Date(r.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</small></div><span>${itemCount(r.lines)}</span><span class="verified">${icon('check')} Delivered</span>${button('View items', 'items', r.id)}</div>`,
-            )
-            .join('')
-        : ''
-    }`;
+  const controls = `<div class="locations">${button(coords ? 'Update location' : 'Use my location', 'gps')}${button(plan.end ? 'Change route' : 'Deliver on my way', 'journey')}</div>`;
+  board.innerHTML = `<div class="bar"><h2>Available routes</h2>${controls}</div>
+    <div class="settings">${icon('pin')}<select id="start" aria-label="Starting area">${coords ? '<option selected disabled>Current location</option>' : ''}${places.map((a) => '<option ' + (!coords && area === a ? 'selected' : '') + '>' + a + '</option>').join('')}</select>
+   ${plan.end ? `<span>→ ${esc(plan.end)}</span><button data-do="clear">Clear</button>` : ''}
+</div>
+  ${rows.length ? '<div id="routes"></div>' : emptyState('No matching trips', 'Change route', 'journey')}`;
   if ($('#start'))
     $('#start').onchange = (e) => {
       coords = null;
@@ -534,9 +502,9 @@ function volunteerBoard() {
 function escName() {
   return data.user.name;
 }
-function contacts(site) {
+function contacts(site, reminder = '') {
   const phone = (n) => (site.demo ? esc(n) : `<a href="tel:+91${esc(n)}">+91 ${esc(n)}</a>`);
-  return `<details><summary>Contact ${esc(site.person)}</summary><div class="phones">Primary ${phone(site.phone)}<br>Alternate ${phone(site.alternate)}
+  return `<details class="contactInfo"><summary>${icon('phone')}Contact ${esc(site.person)}${reminder ? '<em>' + reminder + '</em>' : ''}</summary><div class="phones">Primary ${phone(site.phone)}<br>Alternate ${phone(site.alternate)}
     ${site.demo ? '<br>Sample numbers only' : ''}</div></details>`;
 }
 function itinerary(stops, items, step, callFirst) {
@@ -552,13 +520,10 @@ function itinerary(stops, items, step, callFirst) {
     .join('');
 }
 function routeDetails(r) {
-  const owned = !!r.id;
   const option = r.option;
-  const delivering = owned && r.step === r.stops.length - 1;
   const extra = option ? { via: option.via, extraSignature: option.signature, extra: option.extra } : {};
-  const identity = { id: r.id, step: r.step };
   modal(
-    owned ? 'Your next stop' : 'Review your trip',
+    'Review your trip',
     `
     ${r.callFirst ? '<p class="error">A centre may be closed when you arrive. Call first.</p>' : ''}
     <p id="estimate"></p><p id="onward"></p>
@@ -577,22 +542,12 @@ function routeDetails(r) {
       ${contacts(centre(option.via))}</details></section>`
         : ''
     }
-    ${r.replacement ? `<section class="detour"><h3>Missing items available</h3>${itemList(centre(r.via).name, r.replacement.lines)}${loadPicker(r.replacement.lines, 'replacementLoad', 'Extra items')}${button('Add these items', 'replace', r.id)}</section>` : ''}
-    ${!owned ? loadPicker(r.lines, 'load', 'Items to carry') : ''}
+    ${loadPicker(r.lines, 'load', 'Items to carry')}
     ${option ? loadPicker(option.lines, 'extraLoad', 'Extra stop') : ''}
-    ${
-      owned && !delivering
-        ? `<section id="counts"><h3>How many did you pick up?</h3>${quantityFields(
-            r.lines.filter((l) => l.site === r.stops[r.step].id),
-            'count',
-          )}</section>`
-        : ''
-    }
-    <ol id="stops"></ol>${missingList(r)}<div id="commit"></div>`,
+    <ol id="stops"></ol><div id="commit"></div>`,
   );
   function update() {
     const include = $('#extra')?.checked;
-    if ($('#counts')) $('#counts').hidden = !!include;
     if (r.journey?.end) {
       const total = r.minutes + r.journey.onward + (include ? option.extra : 0);
       $('#onward').textContent =
@@ -607,14 +562,14 @@ function routeDetails(r) {
     $('#estimate').textContent =
       (r.remaining ?? r.minutes) +
       (include ? option.extra : 0) +
-      (owned && r.remaining ? ' min remaining / ' : ' min estimated total / ') +
+      ' min / ' +
       stops.length +
       ' stops / Delhi time';
     const preview = () => {
-      const base = owned ? r.lines : chosen(r.lines, 'load');
+      const base = chosen(r.lines, 'load');
       const items = include ? [...base, ...chosen(option.lines, 'extraLoad')] : base;
       $('#stops').innerHTML = itinerary(stops, items, r.step || 0, r.callFirst && !include);
-      for (const key of ['load', 'extraLoad', 'replacementLoad']) {
+      for (const key of ['load', 'extraLoad']) {
         const group = $('#' + key);
         if (group)
           group.querySelector('output').textContent = amounts(key).reduce((a, b) => a + b, 0) + ' items';
@@ -622,12 +577,12 @@ function routeDetails(r) {
     };
     preview();
     dialog.querySelectorAll('.loadPicker input').forEach((el) => (el.oninput = preview));
-    if (!owned) {
-      $('#commit').innerHTML =
-        '<button class="action">Book ' + (include ? 'both pickups' : 'this pickup') + '</button>';
-      $('#commit button').onclick = async () => {
-        if (!checkLoad('load') || (include && !checkLoad('extraLoad'))) return;
-        const ok = await run('claim', {
+    $('#commit').innerHTML = '<button class="action">Book ' + (include ? 'both' : 'pickup') + '</button>';
+    $('#commit button').onclick = async () => {
+      if (!checkLoad('load') || (include && !checkLoad('extraLoad'))) return;
+      await run(
+        'claim',
+        {
           load: amounts('load'),
           extraLoad: include ? amounts('extraLoad') : undefined,
           from: r.from,
@@ -635,63 +590,10 @@ function routeDetails(r) {
           signature: r.signature,
           minutes: r.minutes,
           ...(include ? extra : {}),
-        });
-        if (ok) {
-          $('.activeTrip .jump')?.focus({ preventScroll: true });
-        }
-      };
-      return;
-    }
-    if (include) {
-      $('#commit').innerHTML = '<button class="action">Add stop to my route</button>';
-      $('#commit button').onclick = () =>
-        checkLoad('extraLoad') &&
-        run(
-          'detour',
-          { ...identity, ...extra, extraLoad: amounts('extraLoad') },
-          'Stop added. Check your route.',
-        );
-      return;
-    }
-    const advance = () =>
-      run(
-        'advance',
-        {
-          ...identity,
-          signature: r.collectionSignature,
-          stop: r.stops[r.step].id,
-          counts: delivering ? undefined : amounts('counts'),
         },
-        delivering ? 'Delivered' : 'Items picked up',
+        'Pickup booked',
       );
-    if (delivering) {
-      $('#commit').innerHTML =
-        '<button class="guard slide" aria-label="Slide to mark as delivered or hold Space"><span class="slideText">Slide to mark as delivered</span><span class="handle">→</span></button><button class="guard alternate">Or hold to mark as delivered</button>';
-      guardPickup($('.slide'), advance, true);
-      guardPickup($('.alternate'), advance);
-    } else {
-      $('#commit').innerHTML =
-        '<button class="action">Confirm pickup at ' + esc(centre(r.stops[r.step].id).name) + '</button>';
-      $('#commit button').onclick = advance;
-    }
-    if (r.step === 1 && r.via) {
-      $('#commit').insertAdjacentHTML(
-        'beforeend',
-        '<button class="guard" id="skip">Hold to skip this extra stop</button>',
-      );
-      guardPickup($('#skip'), () =>
-        run('skip', { ...identity, stop: r.via }, 'Stop skipped. Go to the donation centre.'),
-      );
-    }
-    if (!r.step) {
-      $('#commit').insertAdjacentHTML(
-        'beforeend',
-        '<button class="guard" id="release">Hold to cancel</button>',
-      );
-      guardPickup($('#release'), () =>
-        run('release', identity, 'Trip cancelled. All items are available again.'),
-      );
-    }
+    };
   }
   if (option) $('#extra').onchange = update;
   update();
@@ -726,29 +628,17 @@ function navigate(next) {
 document.addEventListener('click', (event) => {
   const b =
     event.target.closest('[data-do]') ||
-    (!event.target.closest('a') &&
-      event.target.closest('.tripDetails, .ticket')?.querySelector('button[data-do]'));
+    (!event.target.closest('a') && event.target.closest('.tripDetails')?.querySelector('button[data-do]'));
   if (!b || busy) return;
   const id = b.dataset.id;
   const actions = {
-    replace: () =>
-      checkLoad('replacementLoad') &&
-      run(
-        'replace',
-        {
-          id,
-          step: 1,
-          load: amounts('replacementLoad'),
-          signature: data.jobs.find((j) => j.id === id).replacement.signature,
-        },
-        'Items added. Check your pickup list.',
-      ),
     register,
     journey,
     clear: () => {
-      plan = { mode: plan.mode };
+      plan = {};
       run('board');
     },
+    history: () => historyDetails(id),
     account: settingsPanel,
     receive: () => showItems(id),
     items: () => showItems(id),
@@ -767,12 +657,6 @@ document.addEventListener('click', (event) => {
 
     add: () => editLine(),
     edit: () => editLine(data.rows.find((r) => r.id === id)),
-    resume: async () => {
-      if (await run('board')) {
-        const job = data.jobs.find((j) => j.status === 'claimed');
-        if (job) routeDetails(job);
-      }
-    },
     mine: () => navigate('mine'),
     available: () => navigate('available'),
     gps: () => locate(false),
@@ -793,6 +677,9 @@ window.addEventListener('DOMContentLoaded', () => {
       !busy &&
       data &&
       !dialog.open &&
+      !$('#currentTrip details[open]') &&
+      !$('#currentTrip .engaged') &&
+      ![...board.querySelectorAll('#currentTrip input')].some((el) => el.value !== el.defaultValue) &&
       data.jobs.some(
         (j) => j.status === 'claimed' && !j.step && Date.now() - j.claimedAt >= 600000 && !j.overdue,
       )

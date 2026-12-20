@@ -508,12 +508,14 @@ function mutate(state, user, action, input) {
       job.lines.filter((l) => l.site === job.via),
       -1,
     );
+    job.skipped = job.via;
+    job.skippedAt = Date.now();
+    job.skippedLines = job.lines.filter((l) => l.site === job.via);
     job.lines = job.lines.filter((l) => l.site !== job.via);
     if (!job.lines.length) {
       job.status = 'short';
       return;
     }
-    job.skipped = job.via;
     delete job.via;
     const first = ctx.sites.find((s) => s.id === job.from);
     const dest = ctx.sites.find((s) => s.id === job.to);
@@ -525,6 +527,7 @@ function mutate(state, user, action, input) {
   if (action === 'release') {
     check(!job.step, 'You already collected supplies. Contact the centre.', 409);
     reserve(state, job.lines, -1);
+    job.cancelledAt = Date.now();
     job.status = 'released';
     return;
   }
@@ -561,6 +564,7 @@ function mutate(state, user, action, input) {
     });
     job.lines = job.lines.filter((l) => l.quantity);
   }
+  job.stops[job.step].pickedAt = Date.now();
   job.step++;
   if (!job.lines.length) {
     job.status = 'short';
@@ -597,6 +601,59 @@ function centreRows(state, user, supply) {
   }
   return rows;
 }
+// History is scoped to the viewer. It never includes telephone numbers or addresses.
+function historyFor(state, user, sites) {
+  const volunteer = user.role === 'volunteer',
+    collection = user.role === 'collection';
+  const names = new Map(state.users.map((u) => [u.id, u.name]));
+  const hasSite = new Set(sites?.map((s) => s.id));
+  const result = [];
+  for (const j of state.jobs) {
+    const skipped = collection && j.skipped === user.id;
+    const index = j.stops.findIndex((s) => s.id === user.id);
+    if (volunteer ? j.volunteer !== user.id || !hasSite.has(j.to) : index < 0 && !skipped) continue;
+    if (j.status === 'claimed' && !(collection && (skipped || index < j.step))) continue;
+    if (j.status === 'awaiting' && user.role === 'shelter') continue;
+    const status = skipped
+      ? 'skipped'
+      : collection && ['claimed', 'awaiting'].includes(j.status)
+        ? 'picked'
+        : j.status;
+    const visible = (l) => !collection || l.site === user.id;
+    const lines = (skipped ? j.skippedLines || [] : j.lines).filter(visible);
+    const events = [];
+    const add = (label, time) => {
+      if (time) events.push({ label, time });
+    };
+    add('Booked', j.claimedAt);
+    for (const stop of j.stops) {
+      if (collection && stop.id !== user.id) continue;
+      if (stop.pickedAt)
+        add(
+          (j.lines.some((l) => l.site === stop.id) ? 'Picked up at ' : 'No items at ') + names.get(stop.id),
+          stop.pickedAt,
+        );
+    }
+    if (j.skipped && (skipped || !collection)) add('Skipped ' + names.get(j.skipped), j.skippedAt);
+    if (!skipped) {
+      add('Cancelled', j.cancelledAt);
+      add('Delivered', j.handoffAt);
+      add('Confirmed', j.receivedAt);
+    }
+    const route = collection ? [user.name, names.get(j.to)] : j.stops.map((s) => names.get(s.id));
+    result.push({
+      id: j.id,
+      status,
+      route,
+      events,
+      lines,
+      shortages: (j.shortages || []).filter(visible),
+      volunteer: j.anonymous ? 'Sample volunteer' : names.get(j.volunteer),
+    });
+  }
+  return result;
+}
+
 function board(state, user, input) {
   const own = state.jobs.filter((j) => j.volunteer === user.id && !['released', 'short'].includes(j.status));
   if (user.role !== 'volunteer') {
@@ -604,6 +661,7 @@ function board(state, user, input) {
     return {
       user: { ...centre(user), username: user.username },
       rows: centreRows(state, user, supply),
+      history: historyFor(state, user),
       jobs: state.jobs
         .filter(
           (j) =>
@@ -660,6 +718,7 @@ function board(state, user, input) {
       sample: !!user.sample,
     },
     offers: options,
+    history: historyFor(state, user, ctx.sites),
     jobs,
     centres: ctx.sites
       .filter((c) => visible.has(c.id) || jobs.some((j) => j.from === c.id || j.to === c.id))
@@ -695,7 +754,28 @@ async function driveRequest(store, input, token) {
       (input.sample !== false && !state.users.some((u) => !u.demo && u.role === 'shelter'));
     const ctx = context(state, { demo: sample }, input);
     const routes = offers(state, ctx.sites, ctx.origin, ctx.now, ctx.plan);
+    // Only fictional sites have public names. Approximate real stops by a nearby area.
+    const labels = new Map(
+      ctx.sites.map((site) => {
+        const [lat, lon] = site.coords;
+        const distance = ([, point]) => Math.hypot(point[0] - lat, (point[1] - lon) * 0.88);
+        return [
+          site.id,
+          sample
+            ? site.name
+            : 'Near ' + Object.entries(areas).sort((a, b) => distance(a) - distance(b))[0][0],
+        ];
+      }),
+    );
+    const trips = routes.slice(0, 3).map((r) => ({
+      from: labels.get(r.from),
+      to: labels.get(r.to),
+      items: r.units,
+      minutes: r.minutes,
+      added: r.journey.added,
+    }));
     return {
+      trips,
       sample,
       count: routes.length,
       minutes: routes.length ? Math.min(...routes.map((r) => r.journey.added)) : null,

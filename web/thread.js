@@ -127,33 +127,13 @@ function threadMark(i, step, count, vertical = false) {
     : `<svg aria-hidden="true" class="yarn" viewBox="${vertical ? '0 0 40 100' : '0 0 100 48'}" preserveAspectRatio="none" fill="none"><path class="strand" pathLength="1" d="${path}"/><path class="twist" d="${path}"/></svg>`;
   return `${yarn}<span class="knot ${done ? 'tied' : i === step ? 'now' : ''}" aria-hidden="true">${done ? icon('check') : end ? icon('house') : i + 1}</span>`;
 }
-function tripTicket(job) {
-  const count = job.stops.length;
-  return `<section class="ticket" aria-label="Active trip"><div class="activeTrip">${icon('check')}
- <div><b>${job.step ? 'On the way' : 'Pickup booked'}</b>
- <div class="manifest">${itemCount(job.lines)}</div></div>
- <button class="jump" data-do="resume">View pickup</button></div>
- <ol class="spool">${job.stops
-   .map(
-     (
-       s,
-       i,
-     ) => `<li style="--order:${i}" ${i === job.step ? 'aria-current="step"' : ''}>${threadMark(i, job.step, count)}
- <small>${i < job.step ? 'Picked up' : i === job.step ? 'Next stop' : i === count - 1 ? 'Deliver' : 'Pick up'}${i < job.step ? '' : ' / ' + (s.arrival || 'Call ahead')}</small>
- <b>${esc(centre(s.id).name)}</b></li>`,
-   )
-   .join('')}</ol>
- ${job.shortages?.length ? '<p>Missing at pickup — ' + itemCount(job.shortages) + '</p>' : ''}
- ${job.replacement ? '<p>Your next stop has the missing items</p>' : job.option ? '<p>Optional stop at ' + esc(centre(job.option.via).name) + ' / +' + job.option.extra + ' min</p>' : ''}
- ${job.callFirst || job.late ? '<p class="error">You may be late. Call the centre.</p>' : ''}</section>`;
-}
 function markChange(action, payload) {
   const target = {
-    claim: '.ticket',
-    advance: payload.counts ? '.ticket' : '.pending,.handoffNote',
-    detour: '.ticket',
-    replace: '.ticket',
-    skip: '.ticket',
+    claim: '#currentTrip',
+    advance: payload.counts ? '#currentTrip' : '[data-receipt]',
+    detour: '#currentTrip',
+    replace: '#currentTrip',
+    skip: '#currentTrip',
     receive: '.row:last-child',
     inventory: '.row',
     release: '.nothing,.routeRow',
