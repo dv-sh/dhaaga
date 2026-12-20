@@ -14,7 +14,6 @@
 @keyframes sew{from{stroke-dasharray:0 100}}
 .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .swatch{width:94px;display:block;flex:none;position:relative;border-radius:14px;transform:rotate(-3deg);background-color:var(--patch);background-image:conic-gradient(#ffffff38 25%,transparent 0 50%,#ffffff38 0 75%,transparent 0);background-size:26px 26px}
-.swatch:after,.quiltwork>span:after{content:'';position:absolute;inset:5px;border:1.5px dashed #53353566;border-radius:inherit}
 .swatch svg{padding:7%}
 .fabric0{--patch:#ffb39b}
 .fabric1{--patch:#cebef4;transform:rotate(3deg)}
@@ -32,10 +31,6 @@
 .journey li:before{content:'';position:absolute;left:10px;width:10px;height:10px;border:3px solid #cc4520;border-radius:50%;background:var(--base)}
 .journey li:first-of-type:before,.loaded li:nth-of-type(2):before{background:#cc4520}
 #release{width:100%;margin-top:6px}
-.quiltwork{display:grid;grid-template-columns:repeat(4,1fr);padding:12px;background:#15503c;border-radius:12px;overflow:hidden}
-.quiltwork>span{position:relative;aspect-ratio:1;width:100%;background-color:var(--patch,#e3eae0);border-radius:0;transform:none}
-.quiltwork .swatch{animation:patch .55s ease-out}
-@keyframes patch{from{transform:scale(.85) rotate(-7deg)}}
 .record{display:flex;align-items:center;gap:24px;border-top:1px solid var(--line);padding:18px 0}
 .dhaaga #reset{margin:16px 0}
 @media(max-width:1040px){
@@ -43,7 +38,6 @@
 .dhaaga .time,.dhaaga .urgency{width:auto}
 .dhaaga .route b{font-size:21px;gap:6px}
 .dhaaga .trip{gap:12px}
-.quiltwork .swatch{grid-row:auto;width:100%}
 .cord{width:42px}
 }
 @media(max-width:760px){
@@ -56,20 +50,33 @@ nav{gap:12px;font-size:13px}
 .dhaaga .action{min-width:auto}
 .dhaaga .route b{font-size:clamp(16px,4.8vw,21px);gap:5px;flex-wrap:wrap}
 .cord{width:30px}
-.quiltwork{grid-template-columns:repeat(2,1fr);padding:6px}
-.quiltwork .swatch{grid-row:auto;width:100%}
 }
 @media(max-width:540px){
 .dhaaga #hero{display:block;position:relative;padding:22px 0 82px}
 .dhaaga #art{position:absolute;width:65%;right:-3%;bottom:10px}
 .dhaaga h1{font-size:clamp(32px,10vw,46px)}
 .dhaaga #hero p{width:36%}
-.dhaaga #hero:has(.quiltwork){padding-bottom:18px}
-.dhaaga #art:has(.quiltwork){position:static;width:100%;margin-top:16px}
-.dhaaga #hero:has(.quiltwork) p{width:auto}
-.quiltwork{grid-template-columns:repeat(4,1fr)}
 .dhaaga .trip{gap:10px 7px}
 }
 @media(prefers-reduced-motion:reduce){
-.journey path,.trip:hover .cord path,.quiltwork .swatch{animation:none}
 }
+#badges:not([hidden]){
+ display:grid;grid-template-columns:repeat(4,1fr);padding:36px 20px;margin-bottom:28px;
+ border-radius:18px;outline:2px dashed #acc7ae99;outline-offset:-10px;
+ background-color:#194839;color:#f5f5e9;
+ background-image:repeating-linear-gradient(45deg,#0001 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,#fff1 0 1px,transparent 1px 4px);
+}
+#badges figure{margin:0;text-align:center;padding:0 12px}
+#badges svg{width:145px;filter:drop-shadow(0 5px 2px #082b24)}
+#badges .pattern svg{filter:grayscale(.68);opacity:.73}
+#badges b{display:block;color:inherit;font: bold 25px Georgia,serif;margin:12px 0 5px}
+#badges span{display:block;color:#d1e1d9;font-weight:650}
+#badges .earned span{color:#ffcd6e}
+#sample,#receipt button{font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.dhaaga #art:has(#sample){width:auto}
+.dhaaga #hero:has(#sample){padding:38px 0}
+.dhaaga #hero:has(#sample) p{margin-top:12px}
+.record .cord{vertical-align:middle}
+#receipt{padding:12px 18px;background:#daefdf;border-radius:10px;margin-bottom:14px}
+#receipt button{margin-left:12px}
+@media(prefers-reduced-motion:reduce){.journey path,.trip:hover .cord path{animation:none}}

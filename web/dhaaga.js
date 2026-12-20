@@ -28,23 +28,13 @@ function renderDhaaga(all,shown,urgent){
     $('#find').ariaPressed=$('#mine').ariaPressed=false;
     $('#filters').hidden=true;
   }
-  const completed = [...delivered].map(id=>routes[id]);
-  const count = journal?completed.length:mine?all.length:urgent;
-  const title = journal?'My quilt':mine?'My pickups':urgent?
-    count+' shelter'+(count===1?' needs':'s need')+'<br>help today.':'Winter pickups';
-  $('h1').innerHTML=title;
-  $('#hero p').textContent=journal?'Each delivery adds a patch to your quilt.':
-    'Starting from '+area.value+', New Delhi';
-  $('#art').innerHTML=journal?
-    '<div class="quiltwork">'+routes.map((_,i)=>completed[i]?patch(completed[i]):'<span></span>').join('')+'</div>':
-    '<img src="delhi.svg#scene" alt="">';
-  $('h2').textContent=journal?count+' completed '+(count===1?'delivery':'deliveries'):
-    shown.length+(mine?' claimed':' available')+(shown.length===1?' pickup':' pickups');
+  if(journal)return showQuilt();
+  $('h1').innerHTML=mine?'My pickups':urgent?
+    urgent+' shelter'+(urgent===1?' needs':'s need')+'<br>help today.':'Winter pickups';
+  $('#hero p').textContent='Starting from '+area.value+', New Delhi';
+  $('#art').innerHTML='<img src="delhi.svg#scene" alt="">';
+  $('h2').textContent=shown.length+(mine?' claimed':' available')+(shown.length===1?' pickup':' pickups');
   const list=$('#list');
-  if(journal){
-    list.innerHTML=completed.map(r=>`<div class="record">${patch(r)}<div><b>${r.to} Night Shelter</b><br>${r.items}</div></div>`).join('') ||
-      '<p>Finish a pickup to add your first patch.</p><button id="reset">Find pickups</button>';
-  }else{
     list.innerHTML=shown.map(r=>`<button class="trip" data-id="${r.id}">
       ${patch(r)}
       <span class="route"><b>${r.from}<span class="sr"> to </span>${threadPath()}${r.to}</b>
@@ -53,7 +43,6 @@ function renderDhaaga(all,shown,urgent){
       <span class="time"><b>${r.minutes} min</b>${!mine && r===all[0]?'<u title="Shortest estimated total trip from your area">Fastest for you</u>':'Total trip'}</span>
       <span class="action">${mine?'Continue':'View pickup'}</span></button>`).join('') ||
       '<p>No pickups here yet.</p><button id="reset">'+(mine?'Find pickups':'Clear filters')+'</button>';
-  }
   if($('#reset')) $('#reset').onclick=()=>switchTab(false);
 }
 
@@ -86,9 +75,21 @@ function openDhaaga(r){
       delivered.add(r.id);
       dialog.close();$('#journal').click();$('#journal').focus();return;
     }
-    switchTab(true);
-    openDhaaga(r);
-    dialog.querySelector('form button').focus();
+    dialog.close();
+    render();
+    const receipt=document.createElement('div');
+    receipt.id='receipt';
+    receipt.tabIndex=-1;
+    receipt.textContent=mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed. ';
+    if(!mine){
+      const link=document.createElement('button');
+      link.textContent='View my pickups';
+      link.onclick=()=>switchTab(true);
+      receipt.append(link);
+    }
+    $('#list').before(receipt);
+    receipt.focus({preventScroll:true});
+    receipt.scrollIntoView({block:'nearest'});
   };
   if(!dialog.open)dialog.showModal();
 }
