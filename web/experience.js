@@ -90,7 +90,6 @@ function welcome() {
       const res = await api('preview');
       if (version !== id || !guest.isConnected || token) return;
       previewSample = res.sample;
-      const trip = res.sample ? 'demo trip' : 'trip';
       const time = res.minutes === 1 ? '1 minute' : res.minutes + ' minutes';
       const extra =
         res.minutes > 0
@@ -100,8 +99,8 @@ function welcome() {
             : 'The quickest trip adds no extra time.';
       const more = Math.min(10, 180 - plan.budget);
       found.innerHTML = res.count
-        ? `${icon('check')}<div><b>${res.count} ${trip}${res.count === 1 ? '' : 's'} found</b><small>${extra}</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
-        : `${icon('box')}<div><b>No ${trip}s found</b><small>Try a different route.</small></div>${more ? `<button class="outline" id="widen">Allow ${more} more ${more === 1 ? 'minute' : 'minutes'}</button>` : ''}`;
+        ? `${icon('check')}<div><b>${res.count} trip${res.count === 1 ? '' : 's'} found</b><small>${extra}</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
+        : `${icon('box')}<div><b>No trips found</b><small>Try a different route.</small></div>${more ? `<button class="outline" id="widen">Allow ${more} more ${more === 1 ? 'minute' : 'minutes'}</button>` : ''}`;
       if ($('#widen'))
         $('#widen').onclick = () => {
           guest.elements.budget.value = plan.budget + more;
