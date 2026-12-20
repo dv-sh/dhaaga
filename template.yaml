@@ -26,6 +26,7 @@ Resources:
           - POST
         AllowHeaders:
           - Content-Type
+          - Authorization
 
   PickupState:
     Type: AWS::DynamoDB::Table

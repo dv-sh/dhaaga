@@ -257,3 +257,5 @@ input, select { min-block-size: 44px; border-radius: 4px; border: 1px solid var(
 }
 
 .request-line:has(select[name="size"]) { grid-template-columns: minmax(0, 2fr) 1fr 1fr; }
+.request-line label:has([name="priority"]) { grid-column: 1 / -1; display:flex; align-items:center; gap:8px; }
+.request-line [name="priority"] { width:18px; min-block-size:18px; }

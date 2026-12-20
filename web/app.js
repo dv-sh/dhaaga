@@ -233,27 +233,19 @@ function renderVolunteer(mine) {
 
 function renderPickupOffer(pickup, available) {
   const routes = volunteerRoutes(pickup);
-  const comparable = routes.filter((route) => Number.isInteger(route.approach));
-  const closest = comparable.length > 1 ? Math.min(...comparable.map(({ approach }) => approach)) : null;
-  const count = (entry) => (entry.items || [entry]).reduce((sum, { quantity }) => sum + quantity, 0);
-  const mostItems = available.length > 1 && available.every((entry) => count(entry) <= count(pickup));
   return `<article class="pickup-offer">
     <header class="offer-head">
       <div><h3>${escapeHtml(pickup.shelter)}</h3>
         <p class="bundle-summary">${(pickup.items || [pickup]).map(bundleLine).join(", ")}</p></div>
-      <div class="pickup-tags offer-tags">
-        ${pickup.needed_today ? pickupTag("Needed today", "At least one item in this bundle is due today, Delhi time.", "urgent") : ""}
-        ${pickup.completes_request ? pickupTag("Completes the request", "This bundle covers every item the shelter is still waiting for.") : ""}
-        ${mostItems ? pickupTag("Most items", "This bundle has the highest item count among available pickups.", "claimed") : ""}
-      </div>
+      ${pickup.priority ? '<strong class="urgent-word">High priority</strong>' : pickup.needed_today ? '<strong class="urgent-word">Needed today</strong>' : ""}
     </header>
     <ul class="offer-routes" aria-label="Collection points for ${escapeHtml(pickup.shelter)}">
       ${routes.map((route, index) => `<li class="offer-route">
         <div class="route-place"><strong>${escapeHtml(route.location)}</strong>
           ${route.weight_grams ? `<span class="entry-note">About ${kilograms.format(route.weight_grams / 1000)} kg</span>` : ""}
-          ${route.easy_to_carry ? pickupTag("Easy to carry", "All item weights are known and the bundle is estimated at 5 kg or less.") : ""}
+
         </div>
-        <div class="route-estimate">${renderRouteTime(route, index === 0 && comparable.length > 1, route.approach === closest)}</div>
+        <div class="route-estimate">${renderRouteTime(route)}</div>
         <div class="route-action">${pickupActions(pickup, route.location)}</div>
       </li>`).join("")}
     </ul>
@@ -284,7 +276,7 @@ function renderItinerary(pickup) {
     : pickup.minutes ? `${pickup.minutes} min from the collection point, including handling` : "Time estimate unavailable";
   return `<article class="itinerary ${confirmedPickup === pickup.id ? "confirmed-cell" : ""}">
     <div class="itinerary-summary"><strong>${estimate}</strong>
-      ${pickup.needed_today ? pickupTag("Needed today", "At least one item in this bundle is due today, Delhi time.", "urgent") : ""}</div>
+      ${pickup.needed_today ? '<strong class="urgent-word">Needed today</strong>' : ""}</div>
     <dl class="itinerary-stops">
       <div><dt>Collect at</dt><dd>${escapeHtml(pickup.location)}</dd></div>
       <div><dt>Deliver to</dt><dd>${escapeHtml(pickup.shelter)}</dd></div>
@@ -325,17 +317,8 @@ function renderPickups(pickups) {
   </table></div>`;
 }
 
-function pickupTag(label, explanation, style = "open") {
-  return `<button type="button" class="badge badge-help ${style}" data-badge-help="${escapeHtml(explanation)}"
-    aria-label="${escapeHtml(label + ": " + explanation)}">${label}</button>`;
-}
-
-function renderRouteTime(route, fastest, closest) {
-  if (route.total) {
-    return `<strong class="trip-time">${route.total} min</strong><span class="entry-note">${route.approach} min to pickup, ${route.minutes} min onward with handling</span>
-      <div class="pickup-tags">${fastest ? pickupTag("Fastest for you", "Shortest estimated total time from your starting area, including both travel legs and handling.") : ""}
-        ${closest ? pickupTag("Closest pickup", "Shortest estimated trip from your starting area to the collection point.") : ""}</div>`;
-  }
+function renderRouteTime(route) {
+  if (route.total) return `<strong class="trip-time">${route.total} min</strong><span class="entry-note">${route.approach} min to pickup, ${route.minutes} min onward with handling</span>`;
   return route.minutes ? `<strong>${route.minutes} min</strong><span class="entry-note">From collection point, incl. handling</span>`
     : '<span class="entry-note">Not estimated</span>';
 }
@@ -421,7 +404,7 @@ function openEditor(title, markup, label, save) {
 
 function clothingField() {
   if (!state.clothingSizes) return "";
-  return `<label class="field">Size<select name="size"><option value="">Unsized</option>
+  return `<label class="field">Age group<select name="size"><option value="">Not applicable</option>
     ${state.clothingSizes.map(size => `<option>${escapeHtml(size)}</option>`).join("")}
   </select></label>`;
 }
@@ -436,14 +419,15 @@ function createStock() {
 }
 
 function createRequest() {
-  const row = () => `<div class="request-line">${field("Item", "item")}${clothingField()} ${field("Quantity needed", "needed", "number")}</div>`;
+  const row = () => `<div class="request-line">${field("Item", "item")}${clothingField()} ${field("Quantity needed", "needed", "number")}<label><input type="checkbox" name="priority"> High priority</label></div>`;
   openEditor("Add shelter request", field("Shelter", "shelter") +
     '<label class="field">Needed by (optional)<input name="due_date" type="date"></label>' +
-    (state.clothingSizes ? "<p>Add a separate line for each size. Unsized matches only unsized stock.</p>" : "") +
+    (state.clothingSizes ? "<p>Use one line per age group. Leave it blank for blankets.</p>" : "") +
     `<div id="request-lines">${row()}</div><button class="secondary" id="add-request-line" type="button">Add another item</button>`,
   "Add request", ({ shelter, due_date }) => {
     const items = Array.from(fields.querySelectorAll(".request-line"), (line) => ({
       item: line.querySelector('[name="item"]').value,
+      priority: line.querySelector("[name=priority]").checked,
       size: line.querySelector('[name=size]')?.value,
       needed: Number(line.querySelector('[name="needed"]').value)
     }));

@@ -1,5 +1,7 @@
 # Blanket Run
 
+**Dhaaga pilot** — run `node server.js` and open [the account workspace](http://localhost:3000/drive.html) on the default port. Choose Volunteer as Dev and review the optional stop on the Saket trip. See [how delivery planning works](DELIVERY.md). Use fictional data only. The public coordinator below remains a separate demo.
+
 Blanket Run helps a winter donation drive match stock at collection points to shelter requests and coordinate volunteer pickups.
 
 For the project context, architecture, and current status, see [HANDME.md](HANDME.md).

@@ -2,11 +2,12 @@ const { DynamoDBClient, GetItemCommand, PutItemCommand } = require("@aws-sdk/cli
 const { handleRequest } = require("./api");
 const { WorkflowError, seedState } = require("./workflow");
 
-const stateKey = { id: { S: "demo" } };
+const { initialDrive } = require("./drive");
 const maximumAttempts = 6;
 const maximumStateBytes = 350 * 1024;
 
-function createStore(client, tableName) {
+function createStore(client, tableName, key, seed) {
+  const stateKey = { id: { S: key } };
   async function readSnapshot() {
     const result = await client.send(new GetItemCommand({
       TableName: tableName,
@@ -15,7 +16,7 @@ function createStore(client, tableName) {
     }));
 
     if (!result.Item) {
-      return { version: 0, state: seedState() };
+      return { version: 0, state: seed() };
     }
 
     return {
@@ -83,7 +84,9 @@ function response(status, body) {
   };
 }
 
-const store = createStore(new DynamoDBClient({}), process.env.TABLE_NAME);
+const client = new DynamoDBClient({});
+const store = createStore(client, process.env.TABLE_NAME, "demo", seedState);
+const driveStore = createStore(client, process.env.TABLE_NAME, "drive", initialDrive);
 
 async function handler(event) {
   let body;
@@ -103,7 +106,7 @@ async function handler(event) {
       method: event.requestContext.http.method,
       path: event.rawPath,
       body,
-      store,
+      store, driveStore, token: event.headers?.authorization?.slice(7),
     });
     return response(result.status, result.body);
   } catch (error) {

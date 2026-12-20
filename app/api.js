@@ -1,6 +1,8 @@
 const { WorkflowError, applyAction, previewPlan, presentState } = require('./workflow');
 
-async function handleRequest({ method, path, body, store }) {
+const { driveRequest } = require('./drive');
+
+async function handleRequest({ method, path, body, store, driveStore, token }) {
   try {
     if (method === 'GET' && path === '/api/state') {
       return { status: 200, body: presentState(await store.read()) };
@@ -10,6 +12,9 @@ async function handleRequest({ method, path, body, store }) {
       const input = body === undefined ? {} : body;
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { status: 400, body: { error: 'Expected a JSON object.' } };
+      }
+      if (path === '/api/drive') {
+        return { status: 200, body: await driveRequest(driveStore, input, token) };
       }
       if (path === '/api/plans/preview') {
         return { status: 200, body: await previewPlan(await store.read(), input) };

@@ -4,6 +4,7 @@ const { readFile } = require('node:fs/promises');
 const { dirname, extname, join } = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { handleRequest } = require('./app/api');
+const { initialDrive } = require('./app/drive');
 const { seedState } = require('./app/workflow');
 
 const databasePath = process.env.BLANKET_RUN_DB || join(__dirname, '.local', 'blanket-run.sqlite');
@@ -11,27 +12,31 @@ if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: t
 const db = new DatabaseSync(databasePath);
 db.exec('PRAGMA busy_timeout = 3000');
 db.exec('CREATE TABLE IF NOT EXISTS drive (id INTEGER PRIMARY KEY, state TEXT NOT NULL)');
-const readState = db.prepare('SELECT state FROM drive WHERE id = 1');
-const writeState = db.prepare('INSERT INTO drive VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state');
-const store = {
-  read() {
-    const row = readState.get();
-    return row ? JSON.parse(row.state) : seedState();
-  },
-  update(mutator) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const state = store.read();
-      mutator(state);
-      writeState.run(JSON.stringify(state));
-      db.exec('COMMIT');
-      return state;
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
-  },
-};
+const readState = db.prepare('SELECT state FROM drive WHERE id = ?');
+const writeState = db.prepare('INSERT INTO drive VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state');
+function makeStore(id, seed) {
+  return {
+    read() {
+      const row = readState.get(id);
+      return row ? JSON.parse(row.state) : seed();
+    },
+    update(mutator) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const state = this.read();
+        mutator(state);
+        writeState.run(id, JSON.stringify(state));
+        db.exec('COMMIT');
+        return state;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}
+const store = makeStore(1, seedState);
+const driveStore = makeStore(2, initialDrive);
 
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -70,7 +75,7 @@ const server = createServer(async (request, response) => {
     if (path.startsWith('/api/')) {
       const input = request.method === 'POST' ? await readBody(request) : {};
       if (input.error) return sendJson(response, input.status, { error: input.error });
-      const result = await handleRequest({ method: request.method, path, body: input.body, store });
+      const result = await handleRequest({ method: request.method, path, body: input.body, store, driveStore, token: request.headers.authorization?.slice(7) });
       return sendJson(response, result.status, result.body);
     }
 

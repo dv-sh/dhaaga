@@ -1,0 +1,305 @@
+.live header {
+  gap: 3%;
+  height: 82px;
+}
+.live #tabs {
+  margin-left: auto;
+  gap: 24px;
+}
+.live #hero {
+  padding: 16px 0 26px;
+}
+.live #hero h1 {
+  font-size: clamp(40px, 4vw, 60px);
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+.live #art {
+  width: 31%;
+}
+.live #hero p {
+  margin-top: 14px;
+}
+.live h2 {
+  font-size: 26px;
+}
+.live h3 {
+  margin: 18px 0 7px;
+}
+.live #board {
+  padding: 12px 0 46px;
+}
+.live .loginGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 9%;
+  align-items: start;
+}
+.live label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 16px;
+}
+.live .tick {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.live .tick input {
+  width: 20px;
+  min-height: 20px;
+  accent-color: var(--accent);
+}
+.live select,
+.live input {
+  background: var(--base);
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 7px 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.live form .action {
+  width: 100%;
+  margin: 10px 0;
+}
+.live .outline {
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  padding: 8px 15px;
+  border-radius: 9px;
+  color: inherit;
+  font-weight: 650;
+}
+.live button.outline:hover,
+.live .routeRow:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.live .demo {
+  border-radius: 16px;
+  background: var(--nav);
+  color: var(--navtext);
+  padding: 28px 35px 32px;
+  outline: 1px dashed #fff9;
+  outline-offset: -7px;
+}
+.live .demo p {
+  color: inherit;
+  margin-top: 10px;
+  font-size: 17px;
+}
+.live .demo .outline {
+  margin: 3px 5px 0 0;
+}
+.live .bar,
+.live .row,
+.live .stopHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+}
+.live .row,
+.live .bar {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.live .row > * {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.live .row button {
+  flex: none;
+}
+.live .upcomingTitle {
+  margin-top: 42px;
+}
+.live .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.live .pair label {
+  min-width: 0;
+}
+.live dialog {
+  width: min(610px, 95vw);
+  max-height: 92svh;
+  overscroll-behavior: contain;
+  padding: 0 28px 24px;
+}
+.live dialog .bar {
+  position: sticky;
+  top: 0;
+  background: var(--base);
+  z-index: 2;
+}
+.live #close {
+  font-size: 28px;
+  width: 44px;
+}
+.live small,
+.live .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 16px;
+}
+.live .sub {
+  margin: 12px 0 20px;
+}
+.live .locations {
+  display: flex;
+  gap: 9px;
+}
+.live .routeRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 145px 140px;
+  text-align: left;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 6px;
+  border-top: 1px solid var(--line);
+}
+.live .routeRow b,
+.live .row b,
+.live .stopHead b {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.live .routeRow span span {
+  display: block;
+  margin-top: 6px;
+}
+.live .routeRow .threadMark {
+  display: inline;
+  color: var(--thread);
+}
+.live .routeRow strong,
+.live .stopHead strong {
+  font:
+    700 17px Source,
+    sans-serif;
+  letter-spacing: 0;
+}
+.live .routeRow .addition {
+  font-weight: 650;
+  color: var(--ink);
+}
+.live .detour {
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--base), var(--accent) 10%);
+  outline: 1px dashed var(--muted);
+  outline-offset: -5px;
+  border-radius: 10px;
+  margin-top: 16px;
+}
+.live .detour h3,
+.live .detour p {
+  margin: 0 0 6px;
+}
+.live dialog p {
+  font-size: 17px;
+}
+.live #stops {
+  position: relative;
+  padding: 0;
+}
+.live #stops li {
+  display: block;
+  margin-left: 8px;
+  padding: 0 0 14px 22px;
+  position: relative;
+  border: 0;
+}
+.live #stops li:not(:last-child):before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: -12px;
+  border-left: 2px dashed var(--thread);
+}
+.live #stops li:after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--base);
+  border: 3px solid var(--thread);
+  position: absolute;
+  top: 5px;
+  left: -7px;
+}
+.live #stops li.past:after {
+  background: var(--thread);
+}
+.live #stops small {
+  margin: 5px 0;
+}
+.live summary,
+.live .jump,
+.live .phones a {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 650;
+  min-height: 38px;
+  line-height: 38px;
+}
+.live .phones a {
+  display: inline-flex;
+}
+.live .jump {
+  color: #ffda90;
+  margin-left: 12px;
+}
+.live #notice:not(:empty),
+.live #issue:not(:empty) {
+  background: var(--nav);
+  color: var(--navtext);
+  border-radius: 10px;
+  padding: 16px 20px;
+  font-weight: 650;
+  margin: 14px 0;
+}
+.live #notice.error,
+.live #issue.error,
+.live .error {
+  background: var(--base);
+  color: var(--alert);
+}
+.live #commit .action {
+  margin: 6px 0;
+}
+.live [aria-busy='true'] {
+  cursor: wait;
+}
+.live [hidden] {
+  display: none !important;
+}
+.live .action {
+  font-size: 17px;
+}
+.live #commit {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--base);
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.live #issue {
+  scroll-margin-top: 90px;
+}
+.live #issue button {
+  margin-left: 12px;
+}
+.live dialog {
+  scroll-padding-bottom: 132px;
+}

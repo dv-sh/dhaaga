@@ -42,7 +42,7 @@ function renderDhaaga(all,shown,urgent){
       <span class="route"><b>${r.from}<span class="sr"> to </span>${threadPath()}${r.to}</b>
         <span>${r.items} &nbsp; / &nbsp; ${r.kg} kg</span></span>
       <span class="urgency">${collected.has(r.id)?'In transit':r.today?'<em>Needed today</em>':'Flexible'}</span>
-      <span class="time"><b>${r.minutes} min</b>${!mine && r===all[0]?'<u title="Shortest estimated total trip from your area">Fastest for you</u>':'Total trip'}</span>
+      <span class="time"><b>${r.minutes} min</b>Total trip</span>
       <span class="action">${mine?'Continue':'View pickup'}</span></button>`).join('') ||
       (mine?'<p>You have no active pickups.</p>':'<p>No matching pickups.</p>')+'<button id="reset">'+(mine?'Find pickups':'Clear filters')+'</button>';
   if(!all.length&&delivered.size===routes.length){

@@ -40,8 +40,8 @@ function demandGroups() {
     }
     const short = shortages.reduce((n, line) => n + line.quantity, 0);
     const due = pendingLines.map(r => r.due_date).filter(Boolean).sort()[0];
-    return { shelter, lines, waiting, short, shortages, due, needs: [...needs.values()] };
-  }).sort((a,b) => (a.due || "9999").localeCompare(b.due || "9999") || b.waiting - a.waiting);
+    return { priority: pendingLines.some(r=>r.priority), shelter, lines, waiting, short, shortages, due, needs: [...needs.values()] };
+  }).sort((a,b) => Number(b.priority)-Number(a.priority) || (a.due || "9999").localeCompare(b.due || "9999") || b.waiting - a.waiting);
 }
 
 function demandRow(group, detailed) {
@@ -50,7 +50,7 @@ function demandRow(group, detailed) {
   const content = detailed ? lines.map(r => `<span class="entry-note">${escapeHtml(itemLabel(r))} — ${r.delivered} delivered, ${r.reserved} reserved of ${r.needed} requested${r.due_date ? ", due " + escapeHtml(r.due_date) : ""}</span>`).join("") :
     `<span class="entry-note">${needs.map(bundleLine).join(", ")}</span>`;
   return `<div class="demand-row">
-    <div><strong>${escapeHtml(shelter)}</strong>${content}
+    <div><strong>${escapeHtml(shelter)}</strong>${group.priority?'<span class="urgent-word"> High priority</span>':""}${content}
       ${due && !detailed ? `<span class="urgent-word">Due ${escapeHtml(due)}</span>` : ""}
     </div>
     <div>${short ? `<strong class="urgent-word">Short by ${short}</strong><span class="entry-note">${shortages.map(bundleLine).join(", ")}</span>` :
@@ -104,8 +104,8 @@ function renderDesk() {
     ${queue.some(g=>g.waiting)?'<p class="desk-note">Availability is checked per shelter. Scheduling reserves the stock.</p>':""}</section>`;
   const inventory = section!=="stock" ? "" : `<section><div class="desk-head"><h2>${state.stock.reduce((n,s)=>n+s.available,0)} items available</h2>
       <button class="secondary" data-action="stock">${actionLabel("Add stock")}</button></div>
-      <table><thead><tr><th>Collection point</th><th>Item</th><th>Size</th><th>Available</th><th>Total</th></tr></thead><tbody>
-      ${state.stock.map(s=>`<tr><td><strong>${escapeHtml(s.location)}</strong></td><td>${escapeHtml(s.item)}</td><td>${escapeHtml(s.size||"Unsized")}</td><td>${s.available}</td><td>${s.total}</td></tr>`).join("")}
+      <table><thead><tr><th>Collection point</th><th>Item</th><th>Age group</th><th>Available</th><th>Total</th></tr></thead><tbody>
+      ${state.stock.map(s=>`<tr><td><strong>${escapeHtml(s.location)}</strong></td><td>${escapeHtml(s.item)}</td><td>${escapeHtml(s.size||"—")}</td><td>${s.available}</td><td>${s.total}</td></tr>`).join("")}
       </tbody></table></section>`;
   const overview = section!=="overview" ? "" : `<div class="overview-split">${demand}${driveProgress()}</div>${deskPickups(true)}`;
   const demo = !state.schedulerDemo || waiting.some(g=>g.shelter===state.schedulerDemo.shelter);

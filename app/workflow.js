@@ -48,14 +48,15 @@ function findRecord(records, id, name) {
   return record;
 }
 
-const clothingSizes = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+const clothingSizes = ["Children", "Adult"];
 
 function requestedSize({ size }) {
   if (size === undefined || size === "") return {};
-  if (typeof size !== "string" || !clothingSizes.includes(size.trim().toUpperCase())) {
+  const group = clothingSizes.find(value => typeof size === "string" && value.toLowerCase() === size.trim().toLowerCase());
+  if (!group) {
     throw new WorkflowError(400, "Choose a listed clothing size or leave it blank.");
   }
-  return { size: size.trim().toUpperCase() };
+  return { size: group };
 }
 
 function addStock(state, body) {
@@ -100,6 +101,7 @@ function addRequestLine(state, shelter, body, dueDate) {
     item: requiredText(body, "item"),
     ...requestedSize(body),
     needed: positiveInteger(body, "needed"),
+    priority: body.priority === true,
     reserved: 0,
     delivered: 0,
     ...(dueDate === undefined ? {} : { due_date: dueDate }),
@@ -110,6 +112,7 @@ function previewPlan(state, body) {
   const shelter = requiredText(body, "shelter");
   const requests = state.requests.filter((request) => request.shelter === shelter && outstanding(request) > 0);
   if (!requests.length) throw new WorkflowError(409, "This shelter has no unallocated demand.");
+  requests.sort((a,b) => Number(!!b.priority)-Number(!!a.priority));
   const eligible = getSites(state.stock, requests);
   if (eligible.size > MAX_POINTS) {
     throw new WorkflowError(400, `Automatic scheduling supports at most ${MAX_POINTS} matching collection points.`);
@@ -267,6 +270,7 @@ function requestInfo(state, pickup, today) {
   }
   const requests = state.requests.filter((request) => request.shelter === pickup.shelter && request.needed > request.delivered);
   return {
+    priority: requests.some(r => quantities.has(r.id) && r.priority),
     needed_today: requests.some((request) => quantities.has(request.id) && request.due_date === today),
     completes_request: requests.length > 0 && requests.every((request) =>
       (quantities.get(request.id) || 0) >= request.needed - request.delivered),

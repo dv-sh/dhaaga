@@ -6,7 +6,22 @@ Blanket Run is a Winter Hacks project for a volunteer coordinator running a wint
 
 The user wants to learn how a full-stack app and AWS work while the agent handles implementation. Keep updates concrete. Describe the visible behavior, follow one request through the frontend, API, workflow and database, and include a browser action the user can try without writing code. They come from AI/ML and computer vision and are new to web development and AWS.
 
-## Current state
+## Current pilot — start here
+
+- Launch locally with Node supporting node:sqlite. The latest preview uses PowerShell commands below. Use [the drive](http://localhost:3008/drive.html) and [delivery walkthrough](DELIVERY.md). Earlier ports may serve older processes.
+
+```powershell
+$env:PORT='3008'
+$env:BLANKET_RUN_DB='.local/dhaaga-drive.sqlite'
+node server.js
+```
+
+- The account pilot is web/drive.html, drive.js and drive.css using the Dhaaga desktop theme, motion and guarded actions. Select a sample role or register with fictional data. Sample and registered accounts match only within their own group. Sample centres start open all day. Change hours under Hours and contacts. Refresh other tabs manually. No reset button. For fresh fixtures use a different local database filename and port.
+- POST /api/drive passes through app/api.js to app/drive.js. The local store is SQLite row 2 and Lambda uses the drive key. Public coordinator and older volunteer pages use row 1 or the demo key. Never merge account records into the unauthenticated state response. The visual quilt prototype still has independent browser data. Earlier size labels in existing databases have no automatic migration. New grouped entries use Children or Adult.
+- Routing is in app/routing.js. Keep matching, reservation, ordered completion and detour rollback server-side. The pilot generates suggestions per volunteer, independent of the public coordinator's subset planner. See DELIVERY.md for limits and examples. Run node --test. Drive tests exercise time windows, concurrency, custody, roles and credentials. Browser checks used disposable SQLite memory stores for registration, inventory, simulated geolocation, two collections and delivery.
+- Local credentials use salted scrypt and eight-hour bearer sessions in tab storage. Only session hashes are persisted. Volunteers can see contacts on offered and active routes. Use fictional data. Self-registration is unverified, sample logins are open, and the pilot lacks rate limiting, account recovery and centre approval. Before real deployment add managed identity, verified roles, privacy controls, and separate database records. Lambda still uses a single bounded snapshot for the drive. No live cloud deployment verified.
+
+## Earlier public coordinator and design demos
 
 - The playable prototype has a coordinator dashboard and a volunteer view. The coordinator can add stock and shelter requests, schedule and revise pickups, and cancel them. Asha and Kabir are fictional volunteer identities chosen in the browser. The assigned volunteer can confirm delivery.
 - The app uses plain HTML, CSS and JavaScript in the browser and Node.js on the backend. Local runs use SQLite. AWS deployment is defined using SAM for API Gateway, Lambda, and DynamoDB. Amplify Hosting is the intended frontend host.

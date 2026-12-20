@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dhaaga | Delhi winter drive</title>
+    <link rel="stylesheet" href="concepts.css" />
+    <link rel="stylesheet" href="dhaaga.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="winter.css" />
+    <link rel="stylesheet" href="controls.css" />
+    <link rel="stylesheet" href="drive.css" />
+    <script src="config.js" defer></script>
+    <script src="controls.js" defer></script>
+    <script src="drive.js" defer></script>
+    <script src="motion.js" defer></script>
+  </head>
+  <body class="dhaaga live">
+    <header>
+      <span hidden></span
+      ><strong class="brand"
+        ><svg viewBox="0 0 60 50" aria-hidden="true">
+          <g fill="none" stroke-width="4" stroke-linecap="round">
+            <circle cx="23" cy="24" r="19" />
+            <path
+              d="M5 24Q19 11 38 13M7 32Q20 18 42 20M12 38Q22 26 41 27M19 42Q28 32 40 34M14 8l7 6M24 6l6 7M37 37Q43 48 57 37"
+            />
+          </g></svg
+        >Dhaaga</strong
+      >
+      <div id="tabs" class="tabs"></div>
+      <button id="motion" type="button"></button>
+    </header>
+    <main>
+      <section id="hero">
+        <div>
+          <h1></h1>
+          <p></p>
+        </div>
+        <div id="art"></div>
+      </section>
+      <div id="notice" role="status" tabindex="-1"></div>
+      <section id="board"></section>
+      <footer>
+        Delhi winter drive demo. Use fictional details. Estimates use distance, not live road conditions.
+        Changes in this workspace are shared with other signed-in participants.
+      </footer>
+    </main>
+    <dialog aria-labelledby="destination"></dialog>
+  </body>
+</html>
