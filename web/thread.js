@@ -137,7 +137,7 @@ function tripTicket(job) {
   const count = job.stops.length;
   return `<section class="ticket" aria-label="Active trip"><div class="activeTrip">${icon('check')}
  <div><b>${job.step ? 'On the way' : 'Pickup booked'}</b>
- <div class="manifest">${job.lines.map((l) => l.quantity + ' × ' + lineText(l)).join(', ')}</div></div>
+ <div class="manifest">${itemCount(job.lines)}</div></div>
  <button class="jump" data-do="resume">View pickup</button></div>
  <ol class="spool">${job.stops
    .map(
@@ -149,7 +149,7 @@ function tripTicket(job) {
  <b>${esc(centre(s.id).name)}</b></li>`,
    )
    .join('')}</ol>
- ${job.shortages?.length ? '<p>Missing at pickup — ' + lines(job.shortages) + '</p>' : ''}
+ ${job.shortages?.length ? '<p>Missing at pickup — ' + itemCount(job.shortages) + '</p>' : ''}
  ${job.replacement ? '<p>Your next stop has the missing items</p>' : job.option ? '<p>Optional stop at ' + esc(centre(job.option.via).name) + ' / +' + job.option.extra + ' min</p>' : ''}
  ${job.callFirst || job.late ? '<p class="error">You may be late. Call the centre.</p>' : ''}</section>`;
 }

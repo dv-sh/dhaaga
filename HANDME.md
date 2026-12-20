@@ -1,5 +1,11 @@
 # Blanket Run handoff
 
+## Trip item lists
+
+In the live app, use `itemList` in `web/drive.js` for all trip details. It groups matching items by name, age group, urgency and deadline for display only. Each pickup shows its own quantities. The last stop shows the combined delivery. Keep missing items separate from totals and keep collection centres limited to their own lines in `app/drive.js`. Only a receiving centre with an unconfirmed drop-off can confirm a delivery.
+
+To check this locally, use a fresh in-memory demo. Book both pickups from Saket and Malviya Nagar with Dev. Enter 4 of 5 jackets, collect all caps and socks, then drop off. Green Park should see 15 items and one missing jacket. Confirm and check Dev’s completed trip.
+
 ## Project and user
 
 Blanket Run is a Winter Hacks project for a volunteer coordinator running a winter donation drive. The coordinator needs to know which collection point has stock, what shelters still need, which pickups are assigned, and which have arrived. [Hackathon brief and judging](https://www.wemakedevs.org/aws/winter#ideas) · [Submission rules](https://www.wemakedevs.org/aws/rules)

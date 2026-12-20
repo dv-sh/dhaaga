@@ -783,3 +783,89 @@ html:not([data-appearance]) .live[data-phase='night'] {
   color: var(--muted);
   font-size: 16px;
 }
+
+.live .tripDetails,
+.live .ticket {
+  cursor: pointer;
+}
+.live .tripDetails:hover,
+.live .tripDetails:focus-within {
+  box-shadow: inset 0 0 0 1px var(--muted);
+  border-radius: 12px;
+}
+.live .pending [data-do='items'] {
+  color: var(--navtext);
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.live dialog:has(#stops, .packing) {
+  width: min(710px, 95vw);
+}
+.live .packing {
+  width: 100%;
+  min-width: 0;
+  border-spacing: 0;
+  margin: 14px 0;
+  text-align: left;
+  line-height: 1.35;
+  color: var(--ink);
+  font-size: 16px;
+}
+.live .packing caption {
+  text-align: left;
+  padding: 10px 14px;
+  color: var(--navtext);
+  background: var(--nav);
+  border-radius: 10px 10px 0 0;
+  font-weight: 700;
+}
+.live .packing caption span:last-child {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+.live .packing :is(th, td) {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.live .packing thead th {
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.live .packing tbody :is(th, td) {
+  background: var(--sheet);
+  font-size: 16px;
+}
+.live .packing tbody th {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.live .packing tr > :last-child {
+  width: 105px;
+  text-align: right;
+}
+.live .packing tbody td:last-child {
+  font-size: 19px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.live .packing tr > :nth-child(2):not(:last-child) {
+  width: 26%;
+}
+.live .packing small {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+}
+.live .packing em {
+  display: inline-block;
+  font-size: 14px;
+  margin-left: 6px;
+}
+.live .missingItems caption {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px dashed var(--muted);
+}

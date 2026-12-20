@@ -228,10 +228,15 @@ function editLine(row) {
     <label id="age">Age group<select name="size"><option>Adult</option><option>Children</option></select></label>`;
   const qty = supply() ? 'Available for new pickups' : 'Total number needed';
   const minimum = !row ? 1 : supply() ? 0 : row.delivered + row.reserved;
-  const included = row && !supply() ? [
-    row.delivered && row.delivered+' already delivered',
-    row.reserved && row.reserved+' booked for delivery',
-  ].filter(Boolean).join(' and ') : '';
+  const included =
+    row && !supply()
+      ? [
+          row.delivered && row.delivered + ' already delivered',
+          row.reserved && row.reserved + ' booked for delivery',
+        ]
+          .filter(Boolean)
+          .join(' and ')
+      : '';
   const help = supply()
     ? row?.waitingPickup
       ? `Keep ${row.waitingPickup} aside for volunteers. Do not count them here.`
@@ -290,10 +295,62 @@ function deadline(l, inline = false) {
 function lineText(l) {
   return esc(l.item) + (l.size ? ' (' + esc(l.size) + ')' : '');
 }
-const lines = (items) =>
-  items
-    .map((l) => l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>Urgent</em>' : '') + deadline(l, true))
-    .join(', ');
+const itemCount = (items) => {
+  const n = items.reduce((sum, l) => sum + l.quantity, 0);
+  return n + (n === 1 ? ' item' : ' items');
+};
+function itemList(label, items) {
+  const groups = new Map();
+  for (const l of items) {
+    if (!l.quantity) continue;
+    const key = JSON.stringify([l.item, l.size || '', !!l.priority, l.deadline || '']);
+    const row = groups.get(key);
+    if (row) row.quantity += l.quantity;
+    else groups.set(key, { ...l });
+  }
+  if (!groups.size) return `<p class="noItems">${esc(label)} — 0 items</p>`;
+  const rows = [...groups.values()];
+  const sized = rows.some((l) => l.size);
+  return `<table class="packing">
+    <caption><span>${esc(label)}</span><span>${itemCount(rows)}</span></caption>
+    <thead><tr><th scope="col">Item</th>${sized ? '<th scope="col">For</th>' : ''}<th scope="col">Quantity</th></tr></thead>
+    <tbody>${rows
+      .map(
+        (l) => `<tr><th scope="row">${esc(l.item)}${l.priority ? ' <em>Urgent</em>' : ''}${deadline(l)}</th>
+      ${sized ? '<td>' + (l.size ? esc(l.size) : '—') + '</td>' : ''}<td>${l.quantity}</td></tr>`,
+      )
+      .join('')}</tbody>
+  </table>`;
+}
+function missingList(j) {
+  return j.shortages?.length
+    ? `<div class="missingItems">${itemList('Missing at pickup', j.shortages)}</div>`
+    : '';
+}
+function showItems(id) {
+  const j = data.jobs.find((job) => job.id === id);
+  if (!j) return;
+  const volunteer = data.user.role === 'volunteer';
+  const confirm = !volunteer && !supply() && j.status === 'awaiting';
+  const label =
+    j.status === 'delivered'
+      ? 'Delivered'
+      : j.status === 'awaiting' && !supply()
+        ? 'Dropped off'
+        : supply()
+          ? j.collected
+            ? 'Collected'
+            : 'Ready for pickup'
+          : 'Expected delivery';
+  modal(
+    confirm ? 'Check your delivery' : 'Trip details',
+    `<p>${volunteer ? title(j) : 'Volunteer — ' + esc(j.volunteer)}</p>
+    ${j.lines.length ? itemList(label, j.lines) : '<p>No items collected</p>'}
+    ${missingList(j)}
+    ${confirm ? '<p>Check the quantities above. If anything is missing, call the volunteer.</p><button class="action" id="received">Confirm delivery</button>' : ''}`,
+  );
+  if (confirm) $('#received').onclick = () => run('receive', { id }, 'Delivery confirmed');
+}
 const hours = (c) => (c.allDay ? 'Open all day' : c.opens + '–' + c.closes + ' IST');
 function centreTrip(j) {
   const tel = (n) => (data.user.demo ? esc(n) : '<a href="tel:+91' + esc(n) + '">+91 ' + esc(n) + '</a>');
@@ -310,9 +367,9 @@ function centreTrip(j) {
             : j.stop.arrival
               ? 'Arrival around ' + j.stop.arrival + ' IST'
               : 'Call for arrival time';
-  return `<div class="row" data-record="${esc(j.id)}"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
- <div>${lines(j.lines) || 'Nothing collected'}${j.shortages.length ? '<small>Missing at pickup — ' + lines(j.shortages) + '</small>' : ''}</div>
- <div>${stamp}${!supply() && j.status === 'awaiting' ? button('Check items', 'receive', j.id) : ''}</div></div>`;
+  return `<div class="row tripDetails" data-record="${esc(j.id)}"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
+ <div>${itemCount(j.lines)}${j.shortages.length ? '<small>Missing at pickup — ' + itemCount(j.shortages) + '</small>' : ''}</div>
+ <div>${stamp}</div>${!supply() && j.status === 'awaiting' ? button('Check items', 'receive', j.id) : button('View items', 'items', j.id)}</div>`;
 }
 function itemProgress(row) {
   if (supply())
@@ -441,7 +498,7 @@ function volunteerBoard() {
             .filter((j) => j.status === 'awaiting')
             .map(
               (j) =>
-                `<div class="row pending"><span class="receiptSeal">${icon('check')}</span><div><b>Items dropped off</b><small>${title(j)}</small><small>${lines(j.lines)}</small></div><strong>${icon('clock')}Waiting for the centre to confirm</strong></div>`,
+                `<div class="row pending tripDetails"><span class="receiptSeal">${icon('check')}</span><div><b>Items dropped off</b><small>${title(j)}</small><small>${itemCount(j.lines)}</small></div><strong>${icon('clock')}Waiting for the centre to confirm</strong>${button('View items', 'items', j.id)}</div>`,
             )
             .join('')
         : ''
@@ -455,7 +512,7 @@ function volunteerBoard() {
             .sort((a, b) => b.receivedAt - a.receivedAt)
             .map(
               (r) =>
-                `<div class="row" data-receipt="${esc(r.id)}"><div><b>${title(r)}</b><small>${new Date(r.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</small></div><span>${lines(r.lines)}</span><span class="verified">${icon('check')} Delivered</span></div>`,
+                `<div class="row tripDetails" data-receipt="${esc(r.id)}"><div><b>${title(r)}</b><small>${new Date(r.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</small></div><span>${itemCount(r.lines)}</span><span class="verified">${icon('check')} Delivered</span>${button('View items', 'items', r.id)}</div>`,
             )
             .join('')
         : ''
@@ -483,7 +540,7 @@ function itinerary(stops, items, step) {
       return `<li class="${i < step ? 'past' : i === step ? 'current' : ''}">${threadMark(i, step, stops.length, true)}<div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Collected' : stop.arrival || 'Check hours'}</strong></div>
      <small>${esc(c.address)} / ${hours(c)}</small>
      ${i >= step && stop.slack <= 15 ? '<em>' + (stop.slack < 0 ? 'Call ahead about the delay' : stop.slack + ' min left before closing') + '</em>' : ''}
-     <div>${i < step ? 'Collected' : c.role === 'collection' ? 'Collect' : 'Deliver'} ${lines(c.role === 'collection' ? items.filter((l) => l.site === c.id) : items)}</div>
+     ${itemList(i < step ? 'Collected' : c.role === 'collection' ? 'Collect here' : 'Deliver here', c.role === 'collection' ? items.filter((l) => l.site === c.id) : items)}
      <small>${stop.ride ? `${stop.ride} min travel${stop.wait ? ' + ' + stop.wait + ' min waiting' : ''} + ${stop.service} min at the centre` : 'Call to check the time'}</small>${contacts(c)}</li>`;
     })
     .join('');
@@ -502,14 +559,15 @@ function routeDetails(r) {
     ${r.late ? '<em>You may be late. Call the centre.</em>' : ''}
     ${
       option
-        ? `<section class="detour"><h3>Add a stop?</h3>
-      <p>${esc(centre(option.via).name)} has ${lines(option.lines)}.</p>
-      ${option.saved > 0 ? `<small>Saves ~${option.saved} min vs two trips from here.</small>` : ''}
-      <label class="tick"><input type="checkbox" id="extra"> Include this stop (+${option.extra} min)</label>
-      <div id="extraContact">${contacts(centre(option.via))}</div></section>`
+        ? `<section class="detour">
+      <label class="tick"><input type="checkbox" id="extra"> Add ${esc(centre(option.via).name)} (+${option.extra} min)</label>
+      <details id="extraPreview"><summary>View ${itemCount(option.lines)} at this stop</summary>
+      ${itemList('Extra pickup', option.lines)}
+      ${option.saved > 0 ? `<small>Saves about ${option.saved} min compared with two trips.</small>` : ''}
+      ${contacts(centre(option.via))}</details></section>`
         : ''
     }
-    ${r.replacement ? `<section class="detour"><h3>Missing items available</h3><p>${lines(r.replacement.lines)} available at ${esc(centre(r.via).name)}.</p>${loadPicker(r.replacement.lines, 'replacementLoad', 'Extra items')}${button('Add these items', 'replace', r.id)}</section>` : ''}
+    ${r.replacement ? `<section class="detour"><h3>Missing items available</h3>${itemList(centre(r.via).name, r.replacement.lines)}${loadPicker(r.replacement.lines, 'replacementLoad', 'Extra items')}${button('Add these items', 'replace', r.id)}</section>` : ''}
     ${!owned ? loadPicker(r.lines, 'load', 'Items to carry') : ''}
     ${option ? loadPicker(option.lines, 'extraLoad', 'Extra stop') : ''}
     ${
@@ -520,7 +578,7 @@ function routeDetails(r) {
             .join('')}</section>`
         : ''
     }
-    <ol id="stops"></ol><div id="commit"></div>`,
+    <ol id="stops"></ol>${missingList(r)}<div id="commit"></div>`,
   );
   function update() {
     const include = $('#extra')?.checked;
@@ -531,7 +589,7 @@ function routeDetails(r) {
         r.journey.end + ' / ' + total + ' min with delivery / ' + r.journey.normal + ' min direct';
     }
     if (option) {
-      $('#extraContact').hidden = include;
+      $('#extraPreview').hidden = include;
       $('#extraLoad').hidden = !include;
     }
     const stops = include ? [...r.stops.slice(0, r.step || 0), ...option.stops] : r.stops;
@@ -659,7 +717,10 @@ function navigate(next) {
   run('board');
 }
 document.addEventListener('click', (event) => {
-  const b = event.target.closest('[data-do]');
+  const b =
+    event.target.closest('[data-do]') ||
+    (!event.target.closest('a') &&
+      event.target.closest('.tripDetails, .ticket')?.querySelector('button[data-do]'));
   if (!b || busy) return;
   const id = b.dataset.id;
   const actions = {
@@ -683,14 +744,8 @@ document.addEventListener('click', (event) => {
       run('board');
     },
     account: settingsPanel,
-    receive: () => {
-      const j = data.jobs.find((j) => j.id === id);
-      modal(
-        'Check your delivery',
-        `<p>From ${esc(j.volunteer)}</p><p>${lines(j.lines)}</p><p>Check the count before you confirm. If anything is missing, call the volunteer.</p><button class="action" id="received">Confirm delivery</button>`,
-      );
-      $('#received').onclick = () => run('receive', { id }, 'Delivery confirmed');
-    },
+    receive: () => showItems(id),
+    items: () => showItems(id),
     demo: () => run('demo', { id }),
     logout: () => run('logout'),
     refresh: async () => {
