@@ -9,7 +9,8 @@ const esc = (v) =>
   );
 let plan = {},
   refreshTimer;
-let token = sessionStorage.getItem('driveToken'),
+const tokenKey=window.BLANKET_RUN_API_BASE?'driveToken:'+window.BLANKET_RUN_API_BASE:'driveToken';
+let token = sessionStorage.getItem(tokenKey),
   data,
   area = 'Saket',
   coords = null,
@@ -70,7 +71,7 @@ function signOut() {
   tab = 'available';
   area = 'Saket';
   previewSample = undefined;
-  sessionStorage.removeItem('driveToken');
+  sessionStorage.removeItem(tokenKey);
   dialog.close();
   welcome();
 }
@@ -95,7 +96,7 @@ async function run(action, payload = {}, message = '') {
     if (result.token) {
       previewSample = undefined;
       token = result.token;
-      sessionStorage.setItem('driveToken', token);
+      sessionStorage.setItem(tokenKey, token);
       result = await api('board');
     }
     const confirmed = result.jobs?.find(

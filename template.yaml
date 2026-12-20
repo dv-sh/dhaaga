@@ -3,6 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: Blanket Run hackathon API and demo state
 
 Parameters:
+  DelhiDemo:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
   AllowedOrigin:
     Type: String
     Default: http://localhost:3000
@@ -49,6 +53,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref PickupState
+          DELHI_DEMO: !Ref DelhiDemo
       Policies:
         - Version: '2012-10-17'
           Statement:

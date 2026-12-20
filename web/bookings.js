@@ -11,7 +11,7 @@ const bookingAlerts = (() => {
     pending = false;
   let muted = localStorage.getItem('dhaaga-muted') === 'yes';
   const isCentre = () => data?.user && data.user.role !== 'volunteer';
-  const key = () => 'dhaaga-bookings:' + data.user.id;
+  const key = () => 'dhaaga-bookings:' + tokenKey + ':' + data.user.id;
   const title = document.title;
 
   function enableAudio() {

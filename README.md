@@ -48,10 +48,10 @@ The integration test sends competing requests to two local server processes shar
 
 ## AWS deployment
 
-The demo uses selectable volunteer names and has no sign-in. Deploy with fictional data. A real drive would need authenticated coordinator and volunteer roles. The DynamoDB implementation stores one drive in one versioned item, sized for this prototype.
+Open `drive.html` for the account-based Dhaaga app. The separate coordinator prototype uses `index.html`. Use fictional data only. The public API permits sample logins and does not verify centre identities. The DynamoDB implementation stores one drive in one versioned item, sized for this prototype.
 
-1. In an authorized AWS account, use the AWS SAM CLI from this directory to run `sam build` and `sam deploy --guided`. For a frontend served locally, set `AllowedOrigin` to `http://127.0.0.1:3000`. The stack creates API Gateway, Lambda, a DynamoDB table, and the Lambda execution role.
-2. Copy the stack's `ApiBaseUrl` value into `web/config.js` as `window.BLANKET_RUN_API_BASE`. Use the URL without an `/api` suffix. Reload the local page to test the cloud backend.
-3. For a hosted demo, deploy the contents of `web/` to Amplify Hosting with `index.html` at the archive root. Redeploy the backend stack with `AllowedOrigin` set to the Amplify site origin. CORS lets the browser call the API from that origin. Anyone with direct API access can still send requests to this demo.
+1. In an authorized AWS account, use the AWS SAM CLI from this directory to run `sam build` and `sam deploy --guided`. For the local presentation set `AllowedOrigin` to `http://localhost:3009` and `DelhiDemo` to `true` for the expanded sample on a new drive. The stack creates API Gateway, Lambda, a DynamoDB table, and the Lambda execution role.
+2. Save the stack’s `ApiBaseUrl` in `.local/api-3009.txt` without an `/api` suffix. Run `$env:PORT=3009; node server.js` in PowerShell and open `http://localhost:3009/drive.html`. Add `?local` for SQLite.
+3. For a hosted demo, set the API base in `web/config.js` and deploy the contents of `web/` to Amplify Hosting. Use `drive.html` as the landing page. Redeploy the backend stack with `AllowedOrigin` set to the Amplify site origin. CORS lets the browser call the API from that origin. Anyone with direct API access can still send requests to this demo.
 
 AWS deployment requires a signed-in account with permissions to create the resources. Keep credentials outside the repository and browser code.

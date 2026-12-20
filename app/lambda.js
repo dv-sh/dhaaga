@@ -86,7 +86,12 @@ function response(status, body) {
 
 const client = new DynamoDBClient({});
 const store = createStore(client, process.env.TABLE_NAME, "demo", seedState);
-const driveStore = createStore(client, process.env.TABLE_NAME, "drive", initialDrive);
+function seedDrive() {
+  const state = initialDrive();
+  if (process.env.DELHI_DEMO === "true") require("./populate").populate(state);
+  return state;
+}
+const driveStore = createStore(client, process.env.TABLE_NAME, "drive", seedDrive);
 
 async function handler(event) {
   let body;

@@ -79,6 +79,19 @@ const server = createServer(async (request, response) => {
       return sendJson(response, result.status, result.body);
     }
 
+    // An optional local demo setting only applies to the chosen frontend port.
+    if (path === '/config.js' && request.method === 'GET') {
+      let cloud = '';
+      try {
+        cloud = (await readFile(join(__dirname, '.local', 'api-' + server.address().port + '.txt'), 'utf8')).trim();
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (/^https:\/\/[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com$/.test(cloud)) {
+        response.writeHead(200, { 'Content-Type': contentTypes['.js'], 'Cache-Control': 'no-store' });
+        return response.end('window.BLANKET_RUN_API_BASE = new URLSearchParams(location.search).has("local") ? "" : ' + JSON.stringify(cloud) + ';');
+      }
+    }
     const file = path === '/' ? 'index.html' : path.slice(1);
     const contentType = contentTypes[extname(file)];
     if (request.method === 'GET' && /^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file) && contentType) {
