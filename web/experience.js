@@ -57,14 +57,13 @@ function welcome() {
  <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
  <label>Extra minutes<input type="number" required name="budget" min="0" max="180" value="${plan.budget ?? 20}"></label>
  <button class="action">Find pickups</button></form>
- <div class="resultsLine"><div id="found" role="status">Check your route before signing up.</div><select form="guest" name="drive" aria-label="Search drive"><option value="auto">Auto select drive</option><option value="sample">Sample drive</option><option value="real">Registered drive</option></select></div></section>
+ <div class="resultsLine"><div id="found" role="status">Check your route before signing up.</div></div></section>
  <section class="try"><div class="demoHeading"><h2>Try the Delhi demo</h2>${button('Browse all accounts', 'directory')}</div>
  <div><b>Volunteer</b>${button('Volunteer as Dev', 'demo', 'volunteer')}${button('Volunteer as Tara', 'demo', 'second')}</div>
  <div><b>Collection centre</b>${button('Saket', 'demo', 'saket')}${button('Malviya Nagar', 'demo', 'malviya')}${button('Lajpat Nagar', 'demo', 'lajpat')}</div>
  <div><b>Donation centre</b>${button('Green Park', 'demo', 'green')}${button('Kalkaji', 'demo', 'kalkaji')}</div></section>`;
   const guest = $('#guest'),
     found = $('#found');
-  $('[name=drive]').onchange = () => guest.requestSubmit();
   const origin = wireOrigin(guest);
   guest.elements.mode.value = plan.mode || 'motor';
   let version = 0;
@@ -86,15 +85,13 @@ function welcome() {
     plan = { end: v.end, mode: v.mode, budget: Number(v.budget) };
     found.textContent = 'Checking routes…';
     try {
-      const res = await api('preview', {
-        sample: guest.elements.drive.value === 'auto' ? undefined : guest.elements.drive.value === 'sample',
-      });
+      const res = await api('preview');
       if (version !== id || !guest.isConnected || token) return;
       previewSample = res.sample;
-      const label = res.sample ? 'Sample drive' : 'Delhi drive';
+      const label = res.sample ? 'Demo trips' : 'Trips from local centres';
       found.innerHTML = res.count
-        ? `${icon('check')}<div><b>${res.count} ${res.count === 1 ? 'trip' : 'trips'} found</b><small>${label} / from +${res.minutes} min</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
-        : `${icon('box')}<div><b>No trips within ${plan.budget} min</b><small>${label} / Try another route</small></div>${plan.budget < 180 ? '<button class="outline" id="widen">Allow 10 more min</button>' : ''}`;
+        ? `${icon('check')}<div><b>${res.count} ${res.count === 1 ? 'trip' : 'trips'} found</b><small>${label} / at least ${res.minutes} extra min</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
+        : `${icon('box')}<div><b>No matching trips</b><small>${label} / Try another route</small></div>${plan.budget < 180 ? '<button class="outline" id="widen">Try 10 more minutes</button>' : ''}`;
       if ($('#widen'))
         $('#widen').onclick = () => {
           guest.elements.budget.value = Math.min(180, plan.budget + 10);
@@ -128,9 +125,9 @@ function chosen(lines, id) {
   return lines.map((l, i) => ({ ...l, quantity: values[i] })).filter((l) => l.quantity > 0);
 }
 function loadPicker(lines, id, label) {
-  return `<details class="loadPicker" id="${id}"><summary>${label} <output></output><span>Edit quantities</span></summary>
+  return `<details class="loadPicker" id="${id}"><summary>${label} <output></output><span>Change amounts</span></summary>
  ${lines.map((l) => field(lineText(l) + ' / ' + l.quantity + ' available', id, l.quantity, 'number', 'min="0" max="' + l.quantity + '"')).join('')}
- <small>Unclaimed items stay available.</small></details>`;
+ <small>Others can take the items you leave.</small></details>`;
 }
 function stepControls(container) {
   for (const input of container.querySelectorAll('input[type=number]')) {
@@ -163,13 +160,13 @@ function stepControls(container) {
 }
 function benchmark() {
   modal(
-    'Routing benchmark',
+    'Compare routes',
     `<form id="bench"><label>Volunteers<select name="waves"><option value="10">50</option><option value="20">100</option><option selected value="40">200</option><option value="80">400</option></select></label>
- ${field('Random seed', 'seed', 42, 'number', 'min="1" max="999999"')}<button class="action">Run simulation</button></form>
+ ${field('Test number', 'seed', 42, 'number', 'min="1" max="999999"')}<button class="action">Run test</button></form>
  <div id="metrics" aria-live="polite"></div>
- <details><summary>How it works</summary><p>Each synthetic wave has five volunteers, eight separate lots and the same time and stock limits across strategies. Each volunteer takes at most one trip.</p>
- <p>Nearest takes the closest feasible pickup. Dhaaga accepts the first recommendation with its suggested stop. Batch compares assignments across all five people, prioritising urgent items, then total items, then less extra time.</p>
- <p>Unfilled urgent requests count as missed. All accepted routes are assumed completed. No live stock is used.</p></details>`,
+ <details><summary>How it works</summary><p>We give each group of five volunteers the same eight sets of items. Each person can take one trip. Use the same test number to repeat a test.</p>
+ <p>Nearest picks the closest pickup. Dhaaga picks the first suggested trip and adds an extra stop if possible. Group planning checks all five volunteers together. It puts urgent items first, then tries to deliver more items in less time.</p>
+ <p>We assume everyone finishes their trip. Each urgent request left over counts as a missed deadline. This test uses sample data only.</p></details>`,
   );
   const form = $('#bench'),
     out = $('#metrics');
@@ -186,11 +183,11 @@ function benchmark() {
         '</th>' +
         r.rows.map((s) => '<td>' + s[key].toLocaleString('en-IN') + '</td>').join('') +
         '</tr>';
-      out.innerHTML = `<p>Synthetic Delhi routes / ${r.requests} requests / ${r.demand} items</p>
+      out.innerHTML = `<p>Sample Delhi trips / ${r.requests} requests / ${r.demand} items</p>
      <h3>Urgent items delivered on time</h3>
-     ${r.rows.map((s) => `<div class="graph"><b>${s.name}</b><div><i style="width:${(100 * s.urgent) / r.urgent}%"></i></div><span>${s.urgent} / ${r.urgent}</span></div>`).join('')}
-     <table><thead><tr><th>Results</th><th>Nearest</th><th>Dhaaga</th><th>Batch</th></tr></thead><tbody>
-     ${row('Items delivered', 'units')}${row('Unmet items', 'unmet')}${row('Deadlines missed', 'missed')}${row('Trips', 'trips')}${row('Extra stops', 'detours')}${row('Minutes to handoff', 'minutes')}${row('Added travel & handoff min', 'extra')}</tbody></table>`;
+     ${r.rows.map((s) => `<div class="graph"><b>${s.name === 'Batch optimizer' ? 'Group plan' : s.name}</b><div><i style="width:${(100 * s.urgent) / r.urgent}%"></i></div><span>${s.urgent} / ${r.urgent}</span></div>`).join('')}
+     <table><thead><tr><th>Results</th><th>Nearest</th><th>Dhaaga</th><th>Group plan</th></tr></thead><tbody>
+     ${row('Items delivered', 'units')}${row('Items still needed', 'unmet')}${row('Deadlines missed', 'missed')}${row('Trips', 'trips')}${row('Extra stops', 'detours')}${row('Minutes to delivery', 'minutes')}${row('Extra minutes', 'extra')}</tbody></table>`;
     } catch (error) {
       out.textContent = error.message;
     } finally {

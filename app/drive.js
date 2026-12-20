@@ -210,20 +210,24 @@ function adjust(state, user, input) {
     );
   if (input.id) {
     const row = records.find((r) => r.id === input.id && r[owner] === user.id);
-    check(row, 'This line does not belong to your centre.', 403);
-    check((row.version || 0) === input.version, 'This line changed. Refresh before editing.', 409);
+    check(row, 'You can only edit items at your centre.', 403);
+    check((row.version || 0) === input.version, 'Someone updated this item. Refresh before editing.', 409);
     const n = input.quantity;
     check(Number.isInteger(n) && n >= 0 && n <= 100000, 'Enter a whole number from 0 to 100000.');
     if (supply) {
       check(
         row.available === input.previous,
-        'A reservation changed the available stock. Refresh first.',
+        'The available quantity changed. Refresh and check it again.',
         409,
       );
       row.total += n - row.available;
       row.available = n;
     } else {
-      check(n >= row.delivered + row.reserved, 'Keep enough for completed and reserved deliveries.', 409);
+      check(
+        n >= row.delivered + row.reserved,
+        `The minimum is ${row.delivered + row.reserved}. This includes completed deliveries and trips already booked.`,
+        409,
+      );
       row.needed = n;
       row.priority = input.priority === true;
       row.deadline = deadline;
@@ -330,7 +334,7 @@ function reserve(state, lines, sign) {
     request.reserved += sign * l.quantity;
     check(
       stock.available >= 0 && request.reserved >= 0 && request.reserved + request.delivered <= request.needed,
-      'This bundle changed. Refresh to see available trips.',
+      'The items for this trip changed. Refresh to see available trips.',
       409,
     );
   }
@@ -357,7 +361,7 @@ function acceptExtra(state, job, option, input) {
       input.via === option.via &&
       input.extraSignature === lineSignature(option.lines) &&
       input.extra === option.extra,
-    'This detour has changed. Review the route again.',
+    'The extra stop changed. Check your route again.',
     409,
   );
   const selection = selectLoad(option.lines, input.extraLoad);
@@ -379,7 +383,7 @@ function mutate(state, user, action, input) {
   if (user.role !== 'volunteer') {
     if (action === 'receive') {
       const j = state.jobs.find((j) => j.id === input.id && j.to === user.id && j.status === 'awaiting');
-      check(j, 'Only the receiving centre can confirm a pending handoff.', 409);
+      check(j, 'Only the centre expecting this delivery can confirm it.', 409);
       for (const l of j.lines) {
         const req = state.requests.find((r) => r.id === l.request_id);
         req.reserved -= l.quantity;
@@ -412,7 +416,7 @@ function mutate(state, user, action, input) {
   if (action === 'switchDrive' && !user.demo) {
     check(
       !state.jobs.some((j) => j.volunteer === user.id && ['claimed', 'awaiting'].includes(j.status)),
-      'Finish your current handoff before switching drives.',
+      'Finish your trip and wait for the centre to confirm delivery before switching.',
       409,
     );
     user.sample = input.sample === true;
@@ -437,7 +441,7 @@ function mutate(state, user, action, input) {
     check(user.demo || user.phone, 'Add your mobile number before claiming.');
     check(
       !state.jobs.some((j) => j.volunteer === user.id && j.status === 'claimed'),
-      'Finish or release your current trip first.',
+      'Finish or cancel your current trip first.',
       409,
     );
     const route = offers(state, ctx.sites, ctx.origin, ctx.now, ctx.plan).find(
@@ -545,7 +549,7 @@ function mutate(state, user, action, input) {
       const count = input.counts[i];
       check(
         Number.isInteger(count) && count >= 0 && count <= l.quantity,
-        'Collected quantity must be between zero and the reserved amount.',
+        'Enter how many you picked up, up to the number you agreed to take.',
       );
       const missing = l.quantity - count;
       if (!missing) return;
@@ -572,15 +576,33 @@ function driver(u) {
     alternate: u.alternate,
   };
 }
+// Count each item at its own stop. On a two-stop trip the first bag may
+// already be travelling while the second is waiting at the collection desk.
+function centreRows(state, user, supply) {
+  const rows = (supply ? state.stock : state.requests)
+    .filter((row) => row[supply ? 'location' : 'shelter'] === user.id)
+    .map((row) => ({ ...row, waitingPickup: 0, onTheWay: 0, waitingConfirmation: 0 }));
+  const lookup = new Map(rows.map((r) => [r.id, r]));
+  for (const job of state.jobs) {
+    if (!['claimed', 'awaiting'].includes(job.status)) continue;
+    const collected = new Set(job.stops.slice(0, job.step).map((s) => s.id));
+    for (const line of job.lines) {
+      const row = lookup.get(supply ? line.stock_id : line.request_id);
+      if (!row) continue;
+      if (job.status === 'awaiting') row.waitingConfirmation += line.quantity;
+      else if (collected.has(line.site)) row.onTheWay += line.quantity;
+      else row.waitingPickup += line.quantity;
+    }
+  }
+  return rows;
+}
 function board(state, user, input) {
   const own = state.jobs.filter((j) => j.volunteer === user.id && !['released', 'short'].includes(j.status));
   if (user.role !== 'volunteer') {
     const supply = user.role === 'collection';
     return {
       user: { ...centre(user), username: user.username },
-      rows: (supply ? state.stock : state.requests).filter(
-        (r) => r[supply ? 'location' : 'shelter'] === user.id,
-      ),
+      rows: centreRows(state, user, supply),
       jobs: state.jobs
         .filter(
           (j) =>
@@ -655,7 +677,13 @@ async function driveRequest(store, input, token) {
         const pending = state.jobs.some(
           (j) => j.status === 'awaiting' && (j.volunteer === u.id || j.to === u.id),
         );
-        const status = trip ? (trip.step ? 'In transit' : 'Claimed') : pending ? 'Awaiting receipt' : '';
+        const status = trip
+          ? trip.step
+            ? 'On the way'
+            : 'Claimed'
+          : pending
+            ? 'Waiting for confirmation'
+            : '';
         return { ...publicUser(u), status };
       });
   }

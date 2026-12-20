@@ -345,16 +345,59 @@ test('profile changes persist, remain scoped and roll back invalid preferences',
 
 test('demo contacts can change mid-trip for volunteers and both centres', async () => {
   const { demo } = fixture();
-  const dev = await demo('volunteer'), saket = await demo('saket'), green = await demo('green');
+  const dev = await demo('volunteer'),
+    saket = await demo('saket'),
+    green = await demo('green');
   await dev('claim', (await dev()).offers[0]);
   await dev('profile', { phone: '0000000081', alternate: '' });
   const hours = { opens: '08:00', closes: '20:00', allDay: true };
-  for (const [account, id, phone] of [[saket, 'saket', '0000000082'], [green, 'green', '0000000083']]) {
+  for (const [account, id, phone] of [
+    [saket, 'saket', '0000000082'],
+    [green, 'green', '0000000083'],
+  ]) {
     const view = await account('profile', { ...hours, phone });
     assert.equal(view.jobs[0].phone, '0000000081');
     assert.equal(view.jobs[0].alternate, '');
     await assert.rejects(account('profile', { ...hours, phone, alternate: phone }), { status: 400 });
     await assert.rejects(account('profile', { ...hours, phone, alternate: '' }), { status: 400 });
-    assert.equal((await dev()).centres.find(c => c.id === id).phone, phone);
+    assert.equal((await dev()).centres.find((c) => c.id === id).phone, phone);
   }
+});
+
+test('mid-trip edits protect both stops and show each part of the delivery separately', async () => {
+  const { demo } = fixture();
+  const dev = await demo('volunteer'),
+    green = await demo('green'),
+    saket = await demo('saket');
+  const trip = (await dev()).offers[0];
+  const booked = (await dev('claim', { ...trip, ...bundle(trip), load: [3] })).jobs[0];
+  const stock = (await saket()).rows[0];
+  assert.equal(stock.waitingPickup, 3);
+  assert.equal(stock.available, 2);
+  const update = await saket('inventory', { id: stock.id, previous: 2, quantity: 0, version: 0 });
+  assert.equal(update.rows[0].waitingPickup, 3);
+  assert.equal(update.rows[0].available, 0);
+  const next = (await dev('advance', current(booked))).jobs[0];
+  const [jackets, caps] = (await green()).rows;
+  assert.equal(jackets.onTheWay, 3);
+  assert.equal(jackets.waitingPickup, 0);
+  assert.equal(caps.waitingPickup, 4);
+  assert.equal(caps.onTheWay, 0);
+  const change = { id: jackets.id, version: 0, priority: true };
+  await assert.rejects(green('inventory', { ...change, quantity: 2 }), { status: 409 });
+  const increased = await green('inventory', { ...change, quantity: 10 });
+  assert.equal(increased.rows[0].needed, 10);
+  assert.equal(increased.rows[0].reserved, 3);
+  assert.equal((await dev()).jobs[0].lines[0].quantity, 3);
+  const last = (await dev('advance', current(next))).jobs[0];
+  await dev('advance', current(last));
+  const pending = (await green()).rows[0];
+  assert.equal(pending.waitingConfirmation, 3);
+  assert.equal(pending.onTheWay, 0);
+  assert.equal(pending.delivered, 0);
+  const done = (await green('receive', { id: booked.id })).rows[0];
+  assert.equal(done.delivered, 3);
+  assert.equal(done.waitingConfirmation, 0);
+  assert.equal(done.reserved, 0);
+  await assert.rejects(green('inventory', { ...change, version: 1, quantity: 2 }), { status: 409 });
 });

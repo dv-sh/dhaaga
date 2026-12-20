@@ -49,7 +49,7 @@ async function api(action, body = {}) {
   const result = await response.json();
   if (!response.ok) {
     if (response.status === 401 && token) signOut();
-    throw Object.assign(Error(result.error || 'Could not update the drive.'), {
+    throw Object.assign(Error(result.error || 'Could not save changes. Try again.'), {
       conflict: response.status === 409,
     });
   }
@@ -117,9 +117,9 @@ async function run(action, payload = {}, message = '') {
       const job = data.jobs.find((j) => j.id === payload.id);
       if (!job) {
         tab = 'available';
-        message = 'Nothing collected. Request reopened.';
-      } else if (job.replacement) message = 'Replacements available at your next stop';
-      else if (job.shortages?.length && job.option) message = 'Shortage recorded. Extra stop available.';
+        message = 'No items picked up. Others can take this trip.';
+      } else if (job.replacement) message = 'Your next stop has the missing items';
+      else if (job.shortages?.length && job.option) message = 'Items missing. You can add a stop.';
     }
     dialog.close();
     dialog.replaceChildren();
@@ -192,7 +192,7 @@ function details(u = {}) {
     field('Closes (IST)', 'closes', u.closes || '20:00', 'time') +
     '</div>' +
     (u.demo ? check('Open all day', 'allDay', u.allDay) : '') +
-    check('Allow 10 minutes for delayed handoffs on existing trips', 'grace', u.grace)
+    check('Stay open 10 minutes longer if a volunteer is late', 'grace', u.grace)
   );
 }
 function mobile(u = {}, centreAccount = false) {
@@ -202,16 +202,16 @@ function mobile(u = {}, centreAccount = false) {
   const hint = u.demo
     ? 'Sample numbers are visible to other demo users.'
     : centreAccount
-      ? 'Volunteers can see both numbers before claiming.'
-      : 'Only centres on your assigned trip see these numbers during the handoff.';
+      ? 'Volunteers can see both numbers before booking a pickup.'
+      : 'Only centres on your trip see these numbers until delivery is confirmed.';
   return `<div class="pair">${field('Mobile', 'phone', u.phone, 'tel')}${alternate}</div><small>${hint}</small>`;
 }
 function register() {
   form(
-    'Join the drive',
+    'Create an account',
     `<label>Account type<select name="role" id="role"><option value="volunteer">Volunteer</option>
     <option value="collection">Collection centre</option><option value="shelter">Donation centre</option></select></label>
-    ${field('Your name or centre name', 'name')}${credentials(true)}<small>Password minimum 10 characters.</small>
+    ${field('Your name or centre name', 'name')}${credentials(true)}<small>Use at least 10 characters for your password.</small>
     <div id="details">${mobile()}</div>`,
     (values) => run('register', values, 'Account created.'),
     'Register',
@@ -226,23 +226,34 @@ function editLine(row) {
     ? `<p>${esc(row.item)} ${esc(row.size)}</p>`
     : `<label>Item<select name="item" id="item">${items.map((i) => `<option>${i}</option>`).join('')}</select></label>
     <label id="age">Age group<select name="size"><option>Adult</option><option>Children</option></select></label>`;
-  const qty = supply()
-    ? 'Available now, excluding reserved items'
-    : 'Total needed, including items already received';
+  const qty = supply() ? 'Available for new pickups' : 'Total number needed';
+  const minimum = !row ? 1 : supply() ? 0 : row.delivered + row.reserved;
+  const included = row && !supply() ? [
+    row.delivered && row.delivered+' already delivered',
+    row.reserved && row.reserved+' booked for delivery',
+  ].filter(Boolean).join(' and ') : '';
+  const help = supply()
+    ? row?.waitingPickup
+      ? `Keep ${row.waitingPickup} aside for volunteers. Do not count them here.`
+      : 'Count only items that a new volunteer can take.'
+    : row && minimum
+      ? `Minimum ${minimum} (${included}).`
+      : 'Enter the full number you need.';
   form(
-    supply() ? 'Update collection stock' : 'Shelter needs',
+    supply() ? 'Update stock' : row ? 'Edit request' : 'Request items',
     item +
       field(
         qty,
         'quantity',
         supply() ? row?.available : row?.needed,
         'number',
-        `min="${row ? 0 : 1}" max="100000"`,
+        `min="${minimum}" max="100000"`,
       ) +
+      `<small>${help}</small>` +
       (supply()
         ? ''
-        : check('High priority', 'priority', row?.priority) +
-          `<label>Deliver by (optional, Delhi time)<input type="datetime-local" name="deadline" value="${esc(row?.deadline)}"></label><small>Extend an expired deadline to reopen matching.</small>`),
+        : check('Urgent', 'priority', row?.priority) +
+          `<label>Deliver by (optional, Delhi time)<input type="datetime-local" name="deadline" value="${esc(row?.deadline)}"></label><small>After this time, volunteers won’t see new trips for this item.</small>`),
     (values) =>
       run(
         'inventory',
@@ -253,7 +264,7 @@ function editLine(row) {
           previous: row?.available,
           version: row?.version || 0,
         },
-        'Drive updated.',
+        supply() ? 'Stock updated' : 'Request updated',
       ),
   );
   if (!row)
@@ -281,10 +292,7 @@ function lineText(l) {
 }
 const lines = (items) =>
   items
-    .map(
-      (l) =>
-        l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>High priority</em>' : '') + deadline(l, true),
-    )
+    .map((l) => l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>Urgent</em>' : '') + deadline(l, true))
     .join(', ');
 const hours = (c) => (c.allDay ? 'Open all day' : c.opens + '–' + c.closes + ' IST');
 function centreTrip(j) {
@@ -298,40 +306,58 @@ function centreTrip(j) {
         : j.collected
           ? 'Collected'
           : j.status === 'awaiting'
-            ? 'Awaiting your confirmation'
+            ? 'Please confirm delivery'
             : j.stop.arrival
-              ? 'ETA ' + j.stop.arrival + ' IST'
-              : 'Call to confirm ETA';
+              ? 'Arrival around ' + j.stop.arrival + ' IST'
+              : 'Call for arrival time';
   return `<div class="row" data-record="${esc(j.id)}"><div><b>${esc(j.volunteer)}</b>${j.phone ? '<small>' + tel(j.phone) + (j.alternate ? '<br>Alt ' + tel(j.alternate) : '') + '</small>' : ''}</div>
- <div>${lines(j.lines) || 'Nothing collected'}${j.shortages.length ? '<small>Short at pickup — ' + lines(j.shortages) + '</small>' : ''}</div>
- <div>${stamp}${!supply() && j.status === 'awaiting' ? button('Review receipt', 'receive', j.id) : ''}</div></div>`;
+ <div>${lines(j.lines) || 'Nothing collected'}${j.shortages.length ? '<small>Missing at pickup — ' + lines(j.shortages) + '</small>' : ''}</div>
+ <div>${stamp}${!supply() && j.status === 'awaiting' ? button('Check items', 'receive', j.id) : ''}</div></div>`;
+}
+function itemProgress(row) {
+  if (supply())
+    return `${row.available} available${row.waitingPickup ? '<small>' + row.waitingPickup + ' set aside for pickup</small>' : ''}`;
+  const remaining = row.needed - row.delivered - row.reserved;
+  const counts = [
+    [row.waitingPickup, 'waiting for pickup'],
+    [row.onTheWay, 'on the way'],
+    [row.waitingConfirmation, 'waiting for your confirmation'],
+    [remaining, 'still need a volunteer'],
+  ]
+    .filter(([n]) => n > 0)
+    .map(
+      ([n, label]) =>
+        n + ' ' + (n === 1 && label === 'still need a volunteer' ? 'still needs a volunteer' : label),
+    );
+  return `<span class="weaveMeter" aria-hidden="true"><i style="width:${(100 * row.delivered) / (row.needed || 1)}%"></i><i style="width:${(100 * row.reserved) / (row.needed || 1)}%"></i></span>
+ <span>${row.delivered} of ${row.needed} delivered</span>${counts.length ? '<small>' + counts.join(' / ') + '</small>' : ''}`;
 }
 function centreBoard() {
   const u = data.user;
   heading(u.name, (supply() ? 'Collection centre' : 'Donation centre') + ' / ' + hours(u));
-  board.innerHTML = `<div class="bar"><h2>${supply() ? 'Stock available' : 'Requested supplies'}</h2>
+  board.innerHTML = `<div class="bar"><h2>${supply() ? 'Stock available' : 'Items you need'}</h2>
     <div>${button(supply() ? 'Add stock' : 'Request items', 'add')}</div></div>
     ${
       data.rows
         .map(
           (
             r,
-          ) => `<div class="row inventory" data-record="${esc(r.id)}"><div><b>${lineText(r)}</b> ${r.priority ? '<em>High priority</em>' : ''}${deadline(r)}</div>
-    <div>${supply() ? r.available + ' available' : `<span class="weaveMeter" aria-hidden="true"><i style="width:${(100 * r.delivered) / (r.needed || 1)}%"></i><i style="width:${(100 * r.reserved) / (r.needed || 1)}%"></i></span><small>${r.delivered} of ${r.needed} received / ${r.reserved} reserved</small>`}</div>
+          ) => `<div class="row inventory" data-record="${esc(r.id)}"><div><b>${lineText(r)}</b> ${r.priority ? '<em>Urgent</em>' : ''}${deadline(r)}</div>
+    <div>${itemProgress(r)}</div>
     ${button('Edit', 'edit', r.id)}</div>`,
         )
-        .join('') || '<p>Add your first item to start matching deliveries.</p>'
+        .join('') || '<p>No items added yet.</p>'
     }
-    <h2 class="upcomingTitle">${supply() ? 'Scheduled collections' : 'Incoming deliveries'}</h2>
+    <h2 class="upcomingTitle">${supply() ? 'Planned pickups' : 'Incoming deliveries'}</h2>
     ${
       data.jobs
         .filter((j) => j.status !== 'delivered')
         .map(centreTrip)
-        .join('') || '<p>No volunteers assigned yet.</p>'
+        .join('') || '<p>No trips yet.</p>'
     }
     ${
       data.jobs.some((j) => j.status === 'delivered')
-        ? '<h2 class="upcomingTitle">Confirmed receipts</h2>' +
+        ? '<h2 class="upcomingTitle">Past deliveries</h2>' +
           data.jobs
             .filter((j) => j.status === 'delivered')
             .reverse()
@@ -359,10 +385,10 @@ function journey() {
   form(
     'Deliver on my way',
     `${originField()}
- <label>Where are you going?<select name="end"><option value="">No onward destination</option>${places.map((p) => '<option ' + (plan.end === p ? 'selected' : '') + '>' + p + '</option>').join('')}</select></label>
+ <label>Where are you going?<select name="end"><option value="">No destination</option>${places.map((p) => '<option ' + (plan.end === p ? 'selected' : '') + '>' + p + '</option>').join('')}</select></label>
  <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
  <div id="budget">${field('Extra minutes I can spare', 'budget', plan.budget ?? 20, 'number', 'min="0" max="180"')}</div>
- <small>Includes waiting and handoffs.</small>`,
+ <small>Includes time to wait, pick up and drop off items.</small>`,
     async (v) => {
       if (!origin.ready()) return;
       const prev = { plan, coords, area };
@@ -389,30 +415,33 @@ function volunteerBoard() {
   const rows = mine ? [] : data.offers;
   heading(
     mine ? 'My pickups' : active ? 'Your pickup' : 'Deliver winter supplies',
-    escName() + ' / ' + (coords ? 'Using your location' : 'Starting from ' + area),
+    escName() +
+      (data.user.demo || data.user.sample ? ' / Demo' : '') +
+      ' / ' +
+      (coords ? 'Using your location' : 'Starting from ' + area),
   );
   const controls =
     mine || active
       ? ''
-      : `<div class="locations">${button(coords ? 'Update GPS' : 'Use GPS', 'gps')}${button(plan.end ? 'Edit journey' : 'Deliver on my way', 'journey')}</div>`;
-  board.innerHTML = `<div class="bar"><h2>${mine ? 'Your itinerary' : active ? 'Delivery progress' : 'Available routes'}</h2>${controls}</div>
+      : `<div class="locations">${button(coords ? 'Update location' : 'Use my location', 'gps')}${button(plan.end ? 'Edit journey' : 'Deliver on my way', 'journey')}</div>`;
+  board.innerHTML = `<div class="bar"><h2>${mine ? 'Your stops' : active ? 'Delivery progress' : 'Available routes'}</h2>${controls}</div>
    ${
      mine || active
        ? ''
-       : `<div class="settings">${icon('pin')}<select id="start" aria-label="Starting area">${coords ? '<option selected disabled>GPS location</option>' : ''}${places.map((a) => '<option ' + (!coords && area === a ? 'selected' : '') + '>' + a + '</option>').join('')}</select>
+       : `<div class="settings">${icon('pin')}<select id="start" aria-label="Starting area">${coords ? '<option selected disabled>Current location</option>' : ''}${places.map((a) => '<option ' + (!coords && area === a ? 'selected' : '') + '>' + a + '</option>').join('')}</select>
    ${plan.end ? `<span>→ ${esc(plan.end)} / +${plan.budget} min max</span><button data-do="clear">Clear</button>` : ''}
-   ${!data.user.demo ? `<button class="change" data-do="switchDrive">${data.user.sample ? 'Sample drive' : 'Registered drive'} / Switch</button>` : ''}</div>`
+</div>`
    }
    ${active ? tripTicket(active) : ''}
-    ${!mine && data.jobs.some((j) => j.status === 'awaiting') ? `<button class="handoffNote" data-do="mine">${icon('check')} Handoff reported <span>Awaiting receipt</span></button>` : ''}
-    ${active?.overdue ? '<p class="error">Still heading to pickup? Contact the centre if delayed, or release the trip if you can’t go.</p>' : ''}
+    ${!mine && data.jobs.some((j) => j.status === 'awaiting') ? `<button class="handoffNote" data-do="mine">${icon('check')} Items dropped off <span>Waiting for the centre to confirm</span></button>` : ''}
+    ${active?.overdue ? '<p class="error">Running late? Call the centre. If you can’t go, cancel the trip.</p>' : ''}
     ${
       mine
         ? data.jobs
             .filter((j) => j.status === 'awaiting')
             .map(
               (j) =>
-                `<div class="row pending"><span class="receiptSeal">${icon('check')}</span><div><b>Handoff reported</b><small>${title(j)}</small><small>${lines(j.lines)}</small></div><strong>${icon('clock')}Awaiting receipt</strong></div>`,
+                `<div class="row pending"><span class="receiptSeal">${icon('check')}</span><div><b>Items dropped off</b><small>${title(j)}</small><small>${lines(j.lines)}</small></div><strong>${icon('clock')}Waiting for the centre to confirm</strong></div>`,
             )
             .join('')
         : ''
@@ -453,9 +482,9 @@ function itinerary(stops, items, step) {
       const c = centre(stop.id);
       return `<li class="${i < step ? 'past' : i === step ? 'current' : ''}">${threadMark(i, step, stops.length, true)}<div class="stopHead"><b>${esc(c.name)}</b><strong>${i < step ? 'Collected' : stop.arrival || 'Check hours'}</strong></div>
      <small>${esc(c.address)} / ${hours(c)}</small>
-     ${i >= step && stop.slack <= 15 ? '<em>' + (stop.slack < 0 ? 'Call ahead about the delay' : stop.slack + ' min between handoff and closing') + '</em>' : ''}
+     ${i >= step && stop.slack <= 15 ? '<em>' + (stop.slack < 0 ? 'Call ahead about the delay' : stop.slack + ' min left before closing') + '</em>' : ''}
      <div>${i < step ? 'Collected' : c.role === 'collection' ? 'Collect' : 'Deliver'} ${lines(c.role === 'collection' ? items.filter((l) => l.site === c.id) : items)}</div>
-     <small>${stop.ride ? `${stop.ride} min travel${stop.wait ? ' + ' + stop.wait + ' min waiting' : ''} + ${stop.service} min handoff` : 'Call to confirm handoff time'}</small>${contacts(c)}</li>`;
+     <small>${stop.ride ? `${stop.ride} min travel${stop.wait ? ' + ' + stop.wait + ' min waiting' : ''} + ${stop.service} min at the centre` : 'Call to check the time'}</small>${contacts(c)}</li>`;
     })
     .join('');
 }
@@ -468,9 +497,9 @@ function routeDetails(r) {
   modal(
     owned ? 'Your next stop' : 'Review your trip',
     `
-    ${r.callFirst ? '<p class="error">A handoff may fall outside opening hours. Call ahead before continuing.</p>' : ''}
+    ${r.callFirst ? '<p class="error">A centre may be closed when you arrive. Call first.</p>' : ''}
     <p id="estimate"></p><p id="onward"></p>
-    ${r.late ? '<em>Deadline at risk. Call the centre.</em>' : ''}
+    ${r.late ? '<em>You may be late. Call the centre.</em>' : ''}
     ${
       option
         ? `<section class="detour"><h3>Add a stop?</h3>
@@ -480,8 +509,8 @@ function routeDetails(r) {
       <div id="extraContact">${contacts(centre(option.via))}</div></section>`
         : ''
     }
-    ${r.replacement ? `<section class="detour"><h3>Replacement stock</h3><p>${lines(r.replacement.lines)} available at ${esc(centre(r.via).name)}.</p>${loadPicker(r.replacement.lines, 'replacementLoad', 'Replacement load')}${button('Add replacements', 'replace', r.id)}</section>` : ''}
-    ${!owned ? loadPicker(r.lines, 'load', 'Your load') : ''}
+    ${r.replacement ? `<section class="detour"><h3>Missing items available</h3><p>${lines(r.replacement.lines)} available at ${esc(centre(r.via).name)}.</p>${loadPicker(r.replacement.lines, 'replacementLoad', 'Extra items')}${button('Add these items', 'replace', r.id)}</section>` : ''}
+    ${!owned ? loadPicker(r.lines, 'load', 'Items to carry') : ''}
     ${option ? loadPicker(option.lines, 'extraLoad', 'Extra stop') : ''}
     ${
       owned && !delivering
@@ -526,7 +555,7 @@ function routeDetails(r) {
     dialog.querySelectorAll('.loadPicker input').forEach((el) => (el.oninput = preview));
     if (!owned) {
       $('#commit').innerHTML =
-        '<button class="action">Claim ' + (include ? 'with extra stop' : 'direct trip') + '</button>';
+        '<button class="action">Book ' + (include ? 'both pickups' : 'this pickup') + '</button>';
       $('#commit button').onclick = async () => {
         if (!checkLoad('load') || (include && !checkLoad('extraLoad'))) return;
         const ok = await run('claim', {
@@ -551,7 +580,7 @@ function routeDetails(r) {
         run(
           'detour',
           { ...identity, ...extra, extraLoad: amounts('extraLoad') },
-          'Stop added. Review your updated itinerary.',
+          'Stop added. Check your route.',
         );
       return;
     }
@@ -568,11 +597,11 @@ function routeDetails(r) {
                 el.value === '' ? -1 : Number(el.value),
               ),
         },
-        delivering ? 'Handoff reported' : 'Collection saved',
+        delivering ? 'Items dropped off' : 'Collection saved',
       );
     if (delivering) {
       $('#commit').innerHTML =
-        '<button class="guard slide" aria-label="Slide to report handoff or hold Space"><span class="slideText">Slide to report handoff</span><span class="handle">→</span></button><button class="guard alternate">Or hold to report handoff</button>';
+        '<button class="guard slide" aria-label="Slide after drop-off or hold Space"><span class="slideText">Slide after drop-off</span><span class="handle">→</span></button><button class="guard alternate">Or hold after drop-off</button>';
       guardPickup($('.slide'), advance, true);
       guardPickup($('.alternate'), advance);
     } else {
@@ -586,7 +615,7 @@ function routeDetails(r) {
         '<button class="guard" id="skip">Hold to skip this extra stop</button>',
       );
       guardPickup($('#skip'), () =>
-        run('skip', { ...identity, stop: r.via }, 'Extra items released. Continue to the donation centre.'),
+        run('skip', { ...identity, stop: r.via }, 'Stop skipped. Go to the donation centre.'),
       );
     }
     if (!r.step) {
@@ -644,7 +673,7 @@ document.addEventListener('click', (event) => {
           load: amounts('replacementLoad'),
           signature: data.jobs.find((j) => j.id === id).replacement.signature,
         },
-        'Replacements reserved. Check your updated collection list.',
+        'Items added. Check your pickup list.',
       ),
     register,
     journey,
@@ -657,10 +686,10 @@ document.addEventListener('click', (event) => {
     receive: () => {
       const j = data.jobs.find((j) => j.id === id);
       modal(
-        'Check the handoff',
-        `<p>From ${esc(j.volunteer)}</p><p>${lines(j.lines)}</p><p>Confirm only if every quantity matches. If anything is missing, contact the volunteer first.</p><button class="action" id="received">Confirm receipt</button>`,
+        'Check your delivery',
+        `<p>From ${esc(j.volunteer)}</p><p>${lines(j.lines)}</p><p>Check the count before you confirm. If anything is missing, call the volunteer.</p><button class="action" id="received">Confirm delivery</button>`,
       );
-      $('#received').onclick = () => run('receive', { id }, 'Receipt confirmed. Inventory updated.');
+      $('#received').onclick = () => run('receive', { id }, 'Delivery confirmed');
     },
     demo: () => run('demo', { id }),
     logout: () => run('logout'),

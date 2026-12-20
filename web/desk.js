@@ -47,7 +47,7 @@ function demandGroups() {
 function demandRow(group, detailed) {
   const { shelter, lines, waiting, short, shortages, due, needs } = group;
   const canPlan = waiting > short;
-  const content = detailed ? lines.map(r => `<span class="entry-note">${escapeHtml(itemLabel(r))} — ${r.delivered} delivered, ${r.reserved} reserved of ${r.needed} requested${r.due_date ? ", due " + escapeHtml(r.due_date) : ""}</span>`).join("") :
+  const content = detailed ? lines.map(r => `<span class="entry-note">${escapeHtml(itemLabel(r))} — ${r.delivered} delivered, ${r.reserved} set aside of ${r.needed} requested${r.due_date ? ", due " + escapeHtml(r.due_date) : ""}</span>`).join("") :
     `<span class="entry-note">${needs.map(bundleLine).join(", ")}</span>`;
   return `<div class="demand-row">
     <div><strong>${escapeHtml(shelter)}</strong>${group.priority?'<span class="urgent-word"> High priority</span>':""}${content}
@@ -55,7 +55,7 @@ function demandRow(group, detailed) {
     </div>
     <div>${short ? `<strong class="urgent-word">Short by ${short}</strong><span class="entry-note">${shortages.map(bundleLine).join(", ")}</span>` :
       waiting ? `<strong>${waiting} to plan</strong><span class="entry-note">Stock available</span>` :
-      lines.some(r=>r.reserved) ? "All remaining items reserved" : "Delivered"}</div>
+      lines.some(r=>r.reserved) ? "All remaining items set aside" : "Delivered"}</div>
     ${!waiting ? "" : canPlan ?
       `<button class="secondary" data-action="planner" data-shelter="${escapeHtml(shelter)}">${short ? "Plan available" : "Plan pickup"}</button>` :
       '<button class="secondary" data-action="stock">Add stock</button>'}
@@ -66,7 +66,7 @@ function driveProgress() {
   const sum = field => state.requests.reduce((n,r)=>n+r[field],0);
   const total = sum("needed"), delivered = sum("delivered"), reserved = sum("reserved");
   const counts = [delivered, reserved, total-reserved-delivered];
-  const names = ["Delivered", "Reserved for pickup", "Waiting for a plan"];
+  const names = ["Delivered", "Set aside for pickup", "Waiting for a plan"];
   return `<aside class="drive-summary">
     <h2>Drive progress</h2>
     <p><b>${delivered}</b> of ${total} requested items delivered</p>
@@ -94,7 +94,7 @@ function renderDesk() {
   const count = waiting.length;
   document.querySelector("#page-title").textContent = headings[section];
   document.querySelector("#page-description").textContent = count ?
-    count+" shelter"+(count===1?" needs":"s need")+" a pickup plan." : "All current requests are reserved or delivered.";
+    count+" shelter"+(count===1?" needs":"s need")+" a pickup plan." : "All current requests have pickups or deliveries.";
   const tabs = Object.entries(sections).map(([key,label])=>
     `<button data-action="section" data-id="${key}" aria-pressed="${key===section}">${label}</button>`).join("");
   const queue = section==="overview"?waiting:groups;

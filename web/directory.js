@@ -47,7 +47,7 @@ function routeSummary(r) {
     first +
     more +
     (r.urgent || due
-      ? `<span class="routeDue">${r.urgent ? '<em>High priority</em>' : ''}${deadline({ deadline: due })}</span>`
+      ? `<span class="routeDue">${r.urgent ? '<em>Urgent</em>' : ''}${deadline({ deadline: due })}</span>`
       : '')
   );
 }
@@ -55,7 +55,7 @@ function routeList(rows) {
   const root = $('#routes');
   root.innerHTML = `<div class="filters" ${rows.length <= 10 ? 'hidden' : ''}>
  <input type="search" placeholder="Search centres or items" aria-label="Search routes">
- <select aria-label="Route filter"><option value="">All routes</option><option value="urgent">High priority</option><option value="extra">Optional stop</option><option value="quick">Under 30 min</option></select>
+ <select aria-label="Route filter"><option value="">All routes</option><option value="urgent">Urgent</option><option value="extra">Optional stop</option><option value="quick">Under 30 min</option></select>
  <small role="status"></small></div><div id="matches"></div>`;
   const query = root.querySelector('input'),
     filter = root.querySelector('select'),
@@ -89,7 +89,7 @@ function routeList(rows) {
        <span><b>${title(r)}</b><span>${routeSummary(r)}</span>
        ${r.journey?.end ? `<strong>+${r.journey.added} min to ${esc(r.journey.end)}</strong>` : ''}
        ${r.option ? `<span class="addition">${icon('branch')} ${esc(centre(r.option.via).name)} / +${r.option.extra} min</span>` : ''}</span>
-       <span><b>${r.minutes} min</b><small>Estimated trip</small></span><span class="action">View trip</span></button>`,
+       <span><b>${r.minutes} min</b><small>Trip time</small></span><span class="action">View trip</span></button>`,
         );
         list.lastElementChild.onclick = () => routeDetails(r);
       }

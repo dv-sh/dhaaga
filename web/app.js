@@ -193,7 +193,7 @@ function renderCoordinator() {
         <header class="panel-head"><h2>Shelter requests</h2><button class="secondary" data-action="request">Add request</button></header>
         ${state.requests.map((request) => `
           <div class="entry">
-            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(itemLabel(request))}, ${request.reserved} reserved</span>
+            <div><strong>${escapeHtml(request.shelter)}</strong><span class="entry-note">${escapeHtml(itemLabel(request))}, ${request.reserved} set aside</span>
               ${request.due_date ? `<span class="entry-note">Due ${escapeHtml(request.due_date)}</span>` : ""}</div>
             <div class="number"><strong>${request.delivered} of ${request.needed}</strong><span class="metric-label">delivered</span></div>
           </div>`).join("") || '<p class="empty">No open shelter requests yet.</p>'}
@@ -445,7 +445,7 @@ function planner(preselected = "", previousTimes = []) {
   const openRequests = state.requests.filter((request) => request.needed > request.delivered + request.reserved);
   const shelters = [...new Set(openRequests.map(({ shelter }) => shelter))];
   if (!shelters.length) {
-    showFeedback("All shelter items are already reserved or delivered.");
+    showFeedback("All shelter items are already set aside or delivered.");
     return;
   }
 
@@ -587,7 +587,7 @@ function schedulePickup() {
     const record = stock.find(({ id }) => id === stockSelect.value);
     const options = record ? requests.filter((request) => matches(record, request)).map((request) => ({
       id: request.id,
-      text: `${request.shelter} (${request.needed - request.reserved - request.delivered} ${itemLabel(request)} unallocated)`
+      text: `${request.shelter} (${request.needed - request.reserved - request.delivered} ${itemLabel(request)} still needed)`
     })) : [];
     requestSelect.innerHTML = selectOptions("Choose shelter request", options);
     quantityInput.removeAttribute("max");
@@ -607,7 +607,7 @@ function editPickup(action, id) {
     "Save changes", ({ needed, quantity }) => change(path,
       { needed: Number(needed), quantity: Number(quantity) }, "Shelter request and pickup updated."));
   } else {
-    openEditor("Cancel pickup", "<p>The reserved items will become available for another pickup.</p>",
+    openEditor("Cancel pickup", "<p>These items will become available for another pickup.</p>",
       "Cancel pickup", () => change(path, {}, "Pickup cancelled."));
   }
 }

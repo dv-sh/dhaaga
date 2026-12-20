@@ -21,6 +21,7 @@ function accountTools(user) {
   slot.innerHTML = `<details><summary aria-label="Account menu" title="${esc(user.name)}"><span class="monogram">${esc(initials)}</span><span>${esc(user.name.split(' ')[0])}</span>${icon('down')}</summary>
  <div class="popup"><b>${esc(user.name)}</b><small>${role}${user.demo ? ' / Demo' : ''}</small>
  <button data-do="account">${icon('user')} Account settings</button>
+ ${user.role === 'volunteer' && !user.demo ? `<button data-do="switchDrive">${icon('branch')} ${user.sample ? 'Show local trips' : 'Try demo trips'}</button>` : ''}
  <button data-do="logout">${icon('out')} Sign out</button></div></details>`;
 }
 document.addEventListener('click', (e) => {
@@ -48,7 +49,7 @@ function settingsPanel() {
  ${field('Extra minutes', 'budget', pref.budget ?? 20, 'number', 'min="0" max="180"')}</div>`;
   form(
     'Account settings',
-    `<small>${u.demo ? 'Shared demo / Use fictional numbers only' : esc(u.username)}</small>${name}${v ? mobile(u) + defaults : details(u)}`,
+    `<small>${u.demo ? 'Shared demo / Use made-up numbers only' : esc(u.username)}</small>${name}${v ? mobile(u) + defaults : details(u)}`,
     (values) => {
       if (v) values.budget = Number(values.budget);
       run('profile', values, 'Settings saved');
@@ -135,7 +136,7 @@ function threadMark(i, step, count, vertical = false) {
 function tripTicket(job) {
   const count = job.stops.length;
   return `<section class="ticket" aria-label="Active trip"><div class="activeTrip">${icon('check')}
- <div><b>${job.step ? 'In transit' : 'Pickup claimed'}</b>
+ <div><b>${job.step ? 'On the way' : 'Pickup booked'}</b>
  <div class="manifest">${job.lines.map((l) => l.quantity + ' × ' + lineText(l)).join(', ')}</div></div>
  <button class="jump" data-do="resume">View pickup</button></div>
  <ol class="spool">${job.stops
@@ -148,9 +149,9 @@ function tripTicket(job) {
  <b>${esc(centre(s.id).name)}</b></li>`,
    )
    .join('')}</ol>
- ${job.shortages?.length ? '<p>Short at pickup — ' + lines(job.shortages) + '</p>' : ''}
- ${job.replacement ? '<p>Replacement stock at your next stop</p>' : job.option ? '<p>Optional stop at ' + esc(centre(job.option.via).name) + ' / +' + job.option.extra + ' min</p>' : ''}
- ${job.callFirst || job.late ? '<p class="error">Timing at risk. Call ahead.</p>' : ''}</section>`;
+ ${job.shortages?.length ? '<p>Missing at pickup — ' + lines(job.shortages) + '</p>' : ''}
+ ${job.replacement ? '<p>Your next stop has the missing items</p>' : job.option ? '<p>Optional stop at ' + esc(centre(job.option.via).name) + ' / +' + job.option.extra + ' min</p>' : ''}
+ ${job.callFirst || job.late ? '<p class="error">You may be late. Call the centre.</p>' : ''}</section>`;
 }
 function markChange(action, payload) {
   const target = {
@@ -175,10 +176,10 @@ function markChange(action, payload) {
     $('#notice').textContent = '';
     $('#statusUpdate').textContent =
       action === 'claim'
-        ? 'Pickup claimed'
+        ? 'Pickup booked'
         : action === 'advance' && !payload.counts
-          ? 'Handoff reported'
-          : 'Itinerary updated';
+          ? 'Items dropped off'
+          : 'Trip updated';
   }
   setTimeout(() => node.classList.remove('justSaved'), 1600);
 }

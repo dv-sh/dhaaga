@@ -8,6 +8,9 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 
 ## Current pilot — start here
 
+- Guest search automatically uses sample data until a registered receiving centre exists. The result labels demo trips. Registered volunteers can switch from the account menu. The quantity shown as delivered requires centre confirmation. For each item, centreRows splits the internal reserved count into waiting for pickup, on the way and waiting for centre confirmation. Editing available stock only affects new trips. The minimum request total is delivered plus booked. Refresh other tabs to see updates.
+
+
 - The 3009 sample drive has been populated with 77 fictional accounts. On the signed-out page use Browse all accounts. The route list searches centre names, items and age groups and shows ten more results at a time. Public directory data is limited to demo identities, roles and trip status.
 - To expand another local pilot database once, start it first and run `node app/populate.js .local/dhaaga-journeys.sqlite` with the intended SQLite path. The transaction adds fictional accounts, stock, requests and linked jobs to row 2 only. It leaves prior records in place. The delhiExpansion marker prevents repeat insertion. Seed deadlines are relative to the first run. Never commit SQLite databases.
 
