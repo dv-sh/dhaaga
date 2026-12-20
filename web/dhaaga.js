@@ -13,7 +13,7 @@ document.querySelector('#journal').onclick=()=>{
 };
 
 function patch(r){
-  return `<span class="swatch fabric${r.id}">${garment(r.id)}</span>`;
+  return `<span class="swatch fabric${r.id%4}">${garment(r.id)}</span>`;
 }
 
 function threadPath(){
@@ -45,7 +45,13 @@ function renderDhaaga(all,shown,urgent){
       <span class="time"><b>${r.minutes} min</b>${!mine && r===all[0]?'<u title="Shortest estimated total trip from your area">Fastest for you</u>':'Total trip'}</span>
       <span class="action">${mine?'Continue':'View pickup'}</span></button>`).join('') ||
       (mine?'<p>You have no active pickups.</p>':'<p>No matching pickups.</p>')+'<button id="reset">'+(mine?'Find pickups':'Clear filters')+'</button>';
-  if($('#reset')) $('#reset').onclick=()=>switchTab(false);
+  if(!all.length&&delivered.size===routes.length){
+    list.innerHTML='<p>All three Delhi quilts are complete.</p><button id="reset">See the collection</button>';
+    $('#reset').onclick=()=>$('#journal').click();
+  }else if(!mine&&!all.length){
+    list.innerHTML='<p>All remaining pickups are in your itinerary.</p><button id="reset">View my pickups</button>';
+    $('#reset').onclick=()=>switchTab(true);
+  }else if($('#reset')) $('#reset').onclick=()=>switchTab(false);
 }
 
 function openDhaaga(r,source){
@@ -93,7 +99,7 @@ function openDhaaga(r,source){
     }
     dialog.close();
     render();
-    announcePickup(mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed. ',!mine);
+    announcePickup(mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed',mine?null:r);
   }
   if(hasLoad){
     guardPickup(dialog.querySelector('.slide'),advance,true);
@@ -114,20 +120,35 @@ document.querySelector('#light').onchange=paintWinter;
 setInterval(()=>{
   if(document.body.classList.contains('dhaaga') && $('#light').value==='auto') paintWinter();
 },60000);
-function announcePickup(message,showLink=false){
-    const receipt=document.createElement('div');
-    receipt.id='receipt';
-    receipt.tabIndex=-1;
-    receipt.setAttribute('role','status');
-    receipt.textContent=message;
-    if(showLink){
-      const link=document.createElement('button');
-      link.textContent='View my pickups';
-      link.onclick=()=>switchTab(true);
-      receipt.append(link);
-    }
-    $('#list').before(receipt);
-    confirmMotion(receipt);
-    receipt.focus({preventScroll:true});
-    receipt.scrollIntoView({block:'nearest'});
+function announcePickup(message,route=null){
+  const receipt=document.createElement('div');
+  receipt.id='receipt';
+  receipt.tabIndex=-1;
+  receipt.setAttribute('role','status');
+  if(route){
+    receipt.className='claimTicket';
+    receipt.innerHTML=`<svg class="seal" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#ffd483"/>
+      <circle cx="32" cy="32" r="25" fill="none" stroke="#643b26" stroke-dasharray="4 3"/>
+      <path d="M17 32l10 10 20-21" fill="none" stroke="#234335" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>
+    </svg>
+    <div><b>${message}</b><span>${route.to} Night Shelter &nbsp; / &nbsp; ${route.minutes} min estimated trip</span></div>
+    <a href="#mine">View my pickups <svg width="21" height="20" viewBox="0 0 21 20" aria-hidden="true"><path d="M2 10h16m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></a>
+    <button aria-label="Dismiss confirmation">×</button>`;
+    receipt.querySelector('a').onclick=e=>{
+      e.preventDefault();
+      switchTab(true);
+      const job=document.querySelector(`.trip[data-id="${route.id}"]`);
+      job.focus();
+      job.scrollIntoView({block:'nearest'});
+    };
+    receipt.querySelector('button').onclick=()=>{
+      receipt.remove();
+      $('#mine').focus({preventScroll:true});
+    };
+  }else receipt.textContent=message;
+  $('#list').before(receipt);
+  confirmMotion(receipt);
+  receipt.focus({preventScroll:true});
+  receipt.scrollIntoView({block:'nearest'});
 }

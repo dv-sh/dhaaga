@@ -144,7 +144,7 @@ function pickupSelectors(){
     }
     function open(){
       if(place){
-        const available=routes.filter(r=>!claimed.has(r.id)&&!delivered.has(r.id));
+        const available=activeRoutes().filter(r=>!claimed.has(r.id)&&!delivered.has(r.id));
         options.forEach((button,i)=>{
           const minutes=Math.min(...available.map(r=>r.approach[i]));
           button.querySelector('small').textContent=available.length?
