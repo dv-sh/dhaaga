@@ -26,16 +26,21 @@ function garment(id){
 }
 
 function render(){
-  const theme = ['dispatch','quilt'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'thread';
+  const theme = ['dispatch','quilt','dhaaga'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'thread';
   document.body.className = theme;
+  const fourth = theme==='dhaaga';
+  document.title = (fourth?'Dhaaga':'Blanket Run')+' | Volunteer design previews';
+  $('#journal').hidden = !fourth;
+  if(!fourth) journal = false;
   document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+theme));
   $('#find').setAttribute('aria-pressed',!mine);
   $('#mine').setAttribute('aria-pressed',mine);
   $('#mine').textContent = 'My pickups'+(claimed.size?' ('+claimed.size+')':'');
   $('#filters').hidden = mine;
-  const all = routes.filter(r=>claimed.has(r.id)===mine).sort((a,b)=>a.minutes-b.minutes);
+  const all = routes.filter(r=>claimed.has(r.id)===mine && !delivered.has(r.id)).sort((a,b)=>a.minutes-b.minutes);
   const shown = all.filter(r=>mine || tests.every((test,i)=>filters[i].ariaPressed!=='true'||test(r)));
   const urgent = all.filter(r=>r.today).length;
+  if(fourth) return renderDhaaga(all,shown,urgent);
   const heading = {
     thread: urgent ? urgent+' shelter'+(urgent===1?' needs':'s need')+'<br>help today.' : 'Delhi pickups',
     dispatch: 'From '+area.value,
@@ -60,7 +65,7 @@ function render(){
 }
 
 function switchTab(value){
-  mine=value;
+  journal=false; mine=value;
   filters.forEach(b=>b.ariaPressed='false');
   render();
 }
@@ -73,6 +78,7 @@ $('#list').onclick=e=>{
   const button = e.target.closest('.trip');
   if(!button)return;
   const r = routes[button.dataset.id];
+  if(document.body.classList.contains('dhaaga')) return openDhaaga(r);
   dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
     ${garment(r.id)}<h2 id="destination">${r.to} Night Shelter</h2>
     <p>${r.items} weighing ${r.kg} kg</p>
@@ -81,7 +87,7 @@ $('#list').onclick=e=>{
     <p>Estimated total <b>${r.minutes} min</b></p>
     <button class="action">${mine?'Release':'Claim'} pickup (preview)</button>`;
   dialog.querySelector('.action').onclick=()=>{
-    if(mine)claimed.delete(r.id);else claimed.add(r.id);
+    if(mine){claimed.delete(r.id);collected.delete(r.id)}else claimed.add(r.id);
     dialog.close();switchTab(!mine);
     $(mine?'#mine':'#find').focus();
   };

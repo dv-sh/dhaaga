@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 260">
+<svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 260">
+<style>
+#yarn{display:none}
+#scene:target #yarn{display:inline}
+@media(prefers-reduced-motion:no-preference){
+ #scene:target #yarn{animation:stitch 1.3s ease-out}
+ @keyframes stitch{from{stroke-dashoffset:450}}
+}
+</style>
+<path id="yarn" d="M4 197C81 246 61 133 26 157S89 213 66 93" fill="none" stroke="#e84324" stroke-width="4" stroke-linecap="round" stroke-dasharray="450"/>
 <defs>
  <pattern id="knit" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 1l5 5 5-5" stroke="#ac3421" fill="none" stroke-width="2"/></pattern>
  <g id="tree"><path fill="#347458" d="M-2 0C-83 6-22-113 4-97 24-83 64-1-2 0"/><path d="M0 35V-68m0 40 19-22M0-12l-22-27" stroke="#153f35" stroke-width="4" fill="none"/></g>
@@ -36,5 +45,5 @@
 <path d="M168 98v60m43-60v60" stroke="#fff1cd" stroke-width="7"/>
 </g>
 <path d="M6 239Q24 160 75 236m500-1q49-94 80 0" fill="#28634b"/>
-<rect x="5%" y="10%" width="90%" height="80%" opacity=".085" filter="url(#noise)" style="mix-blend-mode:multiply"/>
+
 </svg>
