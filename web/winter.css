@@ -83,13 +83,13 @@
 .dhaaga .record>span:last-child{margin-left:auto;font-weight:650}
 .dhaaga .record .swatch{width:64px}
 .dhaaga .record b{font-size:21px}
-.dhaaga .pressed{transform:scale(1.035,.91)}
+.dhaaga .pressed{transform:scale(.985)}
 .dhaaga .trip .action{display:grid;place-items:center}
 @media(prefers-reduced-motion:no-preference){
  .dhaaga:not([data-still]) .action:after{transition:opacity .16s,clip-path .32s;clip-path:inset(0 100% 0 0)}
  .dhaaga:not([data-still]) :is(.trip:hover,.trip:focus-visible) .action:after,.dhaaga:not([data-still]) .action:is(:hover,:focus-visible):after{clip-path:inset(0)}
- .dhaaga:not([data-still]) .trip .swatch{transition:transform .4s cubic-bezier(.2,1.7,.44,1)}
- .dhaaga:not([data-still]) .trip:is(:hover,:focus-visible) .swatch{transform:translateY(-4px) rotate(5deg)}
+ .dhaaga:not([data-still]) .trip .swatch{transition:transform .4s ease-out}
+ .dhaaga:not([data-still]) .trip:is(:hover,:focus-visible) .swatch{transform:translateY(-2px) rotate(2deg)}
  .dhaaga:not([data-still]) #motion svg{animation:focusIcon .22s ease-out}
  .dhaaga:not([data-still]) .winterScene{animation:focusIcon .32s ease-out}
  .dhaaga:not([data-still]) dialog[open] .journey{animation:stage .3s .05s backwards}

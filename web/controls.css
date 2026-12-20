@@ -1,0 +1,46 @@
+.selectors,.dhaaga header label,.dhaaga #light{display:none}
+.dhaaga header{z-index:4;gap:clamp(14px,2vw,36px)}
+.dhaaga .selectors{display:flex;margin-left:auto;align-items:center;gap:10px}
+.chooser{position:relative}
+.current{display:flex;align-items:center;gap:9px;padding:0 12px;font-weight:650;border-radius:10px}
+.chooser:first-child .current{background:color-mix(in srgb,var(--base) 60%,transparent);border:1px solid var(--line)}
+.current svg:first-child{color:var(--thread)}
+.current[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.current:hover,.current[aria-expanded=true],.choices button:hover,.choices button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--base))}
+.choices{position:absolute;top:calc(100% + 9px);right:0;width:267px;background:var(--base);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 32px color-mix(in srgb,var(--nav) 24%,transparent);padding:10px}
+.choices strong{font:700 17px Source,sans-serif;letter-spacing:0;padding:6px 10px 12px}
+.choices button{width:100%;display:grid;text-align:left;padding:9px 12px;grid-template-columns:1fr auto;border-radius:8px}
+.choices button span{font-weight:650}
+.choices button small{color:var(--muted);grid-column:1}
+.choices button[aria-pressed=true]:after{grid-area:1/2/3;align-self:center;content:'✓';font-weight:800;color:var(--thread)}
+.choices button:focus:not(:focus-visible){outline:none}
+.dhaaga .guard{--amount:0;position:relative;display:block;width:100%;isolation:isolate;touch-action:none;user-select:none;overflow:hidden;border-radius:10px;font-weight:650;font-size:16px;min-height:46px;margin-top:10px;color:var(--ink)}
+.guard:before{content:'';position:absolute;inset:0;transform:scaleX(var(--amount));transform-origin:left;background:color-mix(in srgb,currentColor 21%,transparent);z-index:-1}
+.guard:not(.engaged):before,.slide:not(.engaged) .handle{transition:transform .18s ease-out,left .18s ease-out}
+.dhaaga #release{color:var(--alert);border:1px solid color-mix(in srgb,currentColor 50%,transparent);margin-top:14px}
+.dhaaga .slide{height:58px;border-radius:29px;background:color-mix(in srgb,var(--accent) 10%,var(--base));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--base));margin-top:22px;cursor:default}
+.handle{position:absolute;top:4px;left:calc(4px + (100% - 56px)*var(--amount));width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on);cursor:grab}
+.slide.engaged .handle{cursor:grabbing}
+.slide.engaged .slideText{opacity:0}
+.slide.ready .slideText{opacity:1;font-size:0}
+.slide.ready .slideText:after{content:'Release to confirm';font-size:16px}
+.dhaaga .alternate{font-size:15px;color:var(--muted);margin-top:6px}
+.guard:hover:not(.slide){background:color-mix(in srgb,currentColor 6%,transparent)}
+.dhaaga .tapestry{position:relative}
+.tapestry .arrival{position:absolute;pointer-events:none;box-shadow:0 10px 18px #24153552;overflow:hidden;will-change:transform}
+.tapestry .arrival svg{width:100%;height:100%;border-radius:0;box-shadow:none}
+.tapestry .arrival:after{content:'';position:absolute;inset:3px;border:2px dashed #ffefbe}
+.dhaaga .record span:last-child{white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .dhaaga:not([data-still]) .choices{animation:unfold .16s ease-out;transform-origin:top right}
+ @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}
+ .dhaaga:not([data-still]) .current svg:last-child{transition:transform .15s}
+}
+@media(prefers-reduced-motion:reduce){.guard:before,.handle{transition:none!important}}
+@media(min-width:900px) and (max-width:1120px){
+ .dhaaga header{width:96%;gap:12px}
+ .dhaaga .tabs{gap:14px}
+ .dhaaga .current{padding:0 7px;gap:5px}
+ .dhaaga .brand{font-size:30px}
+ .dhaaga .selectors{gap:4px}
+}

@@ -60,42 +60,68 @@ function expandFrom(source,panel){
   const dy=start.top+start.height/2-end.top-end.height/2;
   spring(panel,[
     {opacity:.25,transform:`translate(${dx}px,${dy}px) scale(.88,.56)`},
-    {opacity:1,transform:'scale(1.012,1.025)',offset:.74},
+    {opacity:1,transform:'scale(1.002)',offset:.74},
     {transform:'none'}
   ],310);
 }
 
 function confirmMotion(node){
-  spring(node,[{transform:'scale(.987,.93)'},{transform:'scale(1.006,1.04)'},{transform:'none'}],330);
+  spring(node,[{transform:'scale(.993)'},{transform:'scale(1.002)'},{transform:'none'}],330);
 }
 
 function finishStitch(count){
-  const fabric=document.querySelector('.tapestry svg');
-  const square=fabric.querySelector(`[data-piece="${missing[count-1]}"]`);
-  if(square){
-    const cover=document.createElementNS('http://www.w3.org/2000/svg','rect');
-    for(const [k,v] of Object.entries({width:120,height:135,fill:'#392f50'}))cover.setAttribute(k,v);
-    square.prepend(cover);
-    if(paused)cover.remove();
-    else {
-      cover.style.transformOrigin='left top';
-      const reveal=cover.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:580,easing:'steps(12)'});
-      reveal.onfinish=()=>cover.remove();
-    }
-  }
-  confirmMotion(document.querySelector('.tally'));
+  const frame=document.querySelector('.tapestry');
+  const fabric=frame.querySelector('svg');
+  const index=missing[count-1];
+  const square=fabric.querySelector(`[data-piece="${index}"]`);
+  const status=document.querySelector('.tally');
+  status.setAttribute('role','status');
+  status.insertAdjacentText('afterbegin','Delivered. ');
+  if(paused)return;
+
+  // Lift the actual illustrated tile out of the final image, leaving a temporary hole.
+  const x=index%8, y=Math.floor(index/8);
+  const tile=document.createElement('div');
+  tile.className='arrival';
+  tile.setAttribute('aria-hidden','true');
+  Object.assign(tile.style,{left:x*12.5+'%',top:y*25+'%',width:'12.5%',height:'25%'});
+  const crop=fabric.cloneNode(true);
+  crop.setAttribute('viewBox',`${x*120} ${y*135} 120 135`);
+  crop.querySelector('defs').remove();
+  tile.append(crop);
+  const hole=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  for(const [key,val] of Object.entries({width:120,height:135,fill:'#392f50'}))hole.setAttribute(key,val);
+  square.prepend(hole);
+  frame.append(tile);
+  const dx=frame.clientWidth*(.5-(x+.5)/8);
+  const dy=frame.clientHeight*(.5-(y+.5)/4);
+  const flight=tile.animate([
+    {transform:`translate(${dx}px,${dy+35}px) rotate(-12deg) scale(1.1)`,opacity:0},
+    {transform:`translate(${dx}px,${dy}px) rotate(-7deg) scale(1.55)`,opacity:1,offset:.25},
+    {transform:`translate(${dx*.53}px,${dy*.5-46}px) rotate(4deg) scale(1.27)`,offset:.62},
+    {transform:'none',boxShadow:'0 0 0 transparent'}
+  ],{duration:890,easing:'ease-in-out'});
+  const settle=()=>{hole.remove();tile.remove()};
+  flight.oncancel=settle;
+  flight.onfinish=()=>{
+    settle();
+    if(!frame.isConnected||paused)return;
+    const seam=square.querySelector('rect');
+    spring(seam,[{stroke:'#fff',strokeWidth:4,opacity:1,strokeDashoffset:32},{stroke:'#fff4ce',strokeWidth:1.4,opacity:.36,strokeDashoffset:0}],650);
+    confirmMotion(status);
+  };
 }
 
 document.addEventListener('pointerdown',event=>{
   const button=event.target.closest('.dhaaga button');
-  if(!button||paused||event.button!==0)return;
+  if(!button||paused||event.button!==0||button.closest('.guard,.selectors'))return;
   const target=button.querySelector('.action')||button;
   const box=target.getBoundingClientRect();
   target.style.transformOrigin=Math.max(0,Math.min(box.width,event.clientX-box.left))+'px 60%';
   target.classList.add('pressed');
   const release=()=>{
     target.classList.remove('pressed');
-    spring(target,[{transform:'scale(1.035,.91)'},{transform:'scale(.98,1.07)'},{transform:'scale(1.01,.98)'},{transform:'none'}],310);
+    spring(target,[{transform:'scale(.985)'},{transform:'scale(1.004)'},{transform:'none'}],185);
     window.removeEventListener('pointerup',release);
     window.removeEventListener('pointercancel',release);
   };

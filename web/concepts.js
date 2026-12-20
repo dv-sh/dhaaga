@@ -101,3 +101,4 @@ $('#list').onclick=e=>{
 };
 switchTab(false);
 if(location.hash==='#dhaaga' && new URLSearchParams(location.search).has('community')) $('#journal').click();
+pickupSelectors();

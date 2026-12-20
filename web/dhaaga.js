@@ -48,7 +48,11 @@ function renderDhaaga(all,shown,urgent){
 
 function openDhaaga(r,source){
   const hasLoad=collected.has(r.id);
-  const action=!mine?'Claim pickup':hasLoad?'Confirm delivery':'Confirm collection';
+  const action=mine?'Confirm collection':'Claim pickup';
+  const slider=`<button class="guard slide" aria-label="Slide right to deliver, or hold Space for two seconds">
+    <span class="slideText">Slide to deliver</span>
+    <span class="handle"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></span>
+    </button><button class="guard alternate"><span>Or hold to deliver for 2 seconds</span></button>`;
   dialog.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
     ${patch(r)}<h2 id="destination">${r.to} Night Shelter</h2>
     <p>${r.items} weighing ${r.kg} kg</p>
@@ -61,12 +65,18 @@ function openDhaaga(r,source){
       <li>Deliver to ${r.to}<b>${r.ride} min</b></li>
     </ol></div>
     <p>Full trip estimate &nbsp; <b>${r.minutes} min</b></p>
-    <button class="action">${action} (preview)</button>
-    ${mine&&!hasLoad?'<button id="release">Release pickup</button>':''}`;
-  if($('#release')) $('#release').onclick=()=>{
-    claimed.delete(r.id);dialog.close();switchTab(false);$('#find').focus();
-  };
-  dialog.querySelector('.action').onclick=()=>{
+    ${hasLoad?slider:`<button class="action">${action} (preview)</button>`}
+    ${mine&&!hasLoad?'<button class="guard" id="release"><span>Hold 2 seconds to release</span></button>':''}`;
+  if($('#release'))guardPickup($('#release'),()=>{
+    claimed.delete(r.id);
+    dialog.close();
+    switchTab(false);
+
+
+    announcePickup(r.from+' pickup released. It’s available again.');
+  });
+  function advance(){
+    if(!dialog.open)return;
     if(!mine)claimed.add(r.id);
     else if(!hasLoad)collected.add(r.id);
     else {
@@ -77,22 +87,12 @@ function openDhaaga(r,source){
     }
     dialog.close();
     render();
-    const receipt=document.createElement('div');
-    receipt.id='receipt';
-    receipt.tabIndex=-1;
-    receipt.setAttribute('role','status');
-    receipt.textContent=mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed. ';
-    if(!mine){
-      const link=document.createElement('button');
-      link.textContent='View my pickups';
-      link.onclick=()=>switchTab(true);
-      receipt.append(link);
-    }
-    $('#list').before(receipt);
-    confirmMotion(receipt);
-    receipt.focus({preventScroll:true});
-    receipt.scrollIntoView({block:'nearest'});
-  };
+    announcePickup(mine?'Collected. Next stop is '+r.to+' Night Shelter.':r.from+' pickup claimed. ',!mine);
+  }
+  if(hasLoad){
+    guardPickup(dialog.querySelector('.slide'),advance,true);
+    guardPickup(dialog.querySelector('.alternate'),advance);
+  }else dialog.querySelector('.action').onclick=advance;
   dialog.showModal();expandFrom(source,dialog);
 }
 
@@ -108,3 +108,20 @@ document.querySelector('#light').onchange=paintWinter;
 setInterval(()=>{
   if(document.body.classList.contains('dhaaga') && $('#light').value==='auto') paintWinter();
 },60000);
+function announcePickup(message,showLink=false){
+    const receipt=document.createElement('div');
+    receipt.id='receipt';
+    receipt.tabIndex=-1;
+    receipt.setAttribute('role','status');
+    receipt.textContent=message;
+    if(showLink){
+      const link=document.createElement('button');
+      link.textContent='View my pickups';
+      link.onclick=()=>switchTab(true);
+      receipt.append(link);
+    }
+    $('#list').before(receipt);
+    confirmMotion(receipt);
+    receipt.focus({preventScroll:true});
+    receipt.scrollIntoView({block:'nearest'});
+}
