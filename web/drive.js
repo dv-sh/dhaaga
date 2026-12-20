@@ -262,8 +262,19 @@ function editLine(row) {
       $('#age select').disabled = $('#age').hidden;
     };
 }
-function deadline(l) {
-  return l.deadline ? '<small>Due ' + esc(l.deadline.replace('T', ' at ')) + ' IST</small>' : '';
+function deadline(l, inline = false) {
+  if (!l.deadline) return '';
+  const time = new Date(l.deadline + '+05:30');
+  const label = time.toLocaleString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return inline
+    ? ' <span class="dueInline">(due ' + esc(label) + ' IST)</span>'
+    : '<small>Due ' + esc(label) + ' IST</small>';
 }
 function lineText(l) {
   return esc(l.item) + (l.size ? ' (' + esc(l.size) + ')' : '');
@@ -271,7 +282,8 @@ function lineText(l) {
 const lines = (items) =>
   items
     .map(
-      (l) => l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>High priority</em>' : '') + deadline(l),
+      (l) =>
+        l.quantity + ' × ' + lineText(l) + (l.priority ? ' <em>High priority</em>' : '') + deadline(l, true),
     )
     .join(', ');
 const hours = (c) => (c.allDay ? 'Open all day' : c.opens + '–' + c.closes + ' IST');
@@ -405,38 +417,16 @@ function volunteerBoard() {
             .join('')
         : ''
     }
-    ${
-      active
-        ? ''
-        : rows
-            .map(
-              (r, i) => `<button class="routeRow" data-do="route" data-id="${i}">
-      <span><b>${title(r)}</b><span>${lines(r.lines)}</span>${r.replacement ? '<strong>Replacement stock available at your next stop</strong>' : ''}
-      ${r.journey?.end ? `<strong>+${r.journey.added + (r.via ? r.minutes - r.directMinutes : 0)} min to ${esc(r.journey.end)}</strong>` : ''}
-      ${r.shortages?.length ? '<span>Short at pickup — ' + lines(r.shortages) + '</span>' : ''}
-      ${r.late ? '<em>Deadline at risk. Call the centre.</em>' : ''}
-      ${mine ? `<strong>Next stop: ${esc(centre(r.stops[r.step].id).name)}</strong>` : ''}
-      ${r.via ? `<span>Via ${esc(centre(r.via).name)}</span>` : r.option ? `<span class="addition">${icon('branch')} ${esc(centre(r.option.via).name)} / +${r.option.extra} min</span>` : ''}</span>
-      <span><b>${r.remaining ?? r.minutes} min</b><small>${mine ? (r.callFirst ? 'Check hours' : 'Estimated left') : 'Estimated trip'}</small></span>
-      <span class="action">${mine ? 'Continue' : 'View trip'}</span></button>`,
-            )
-            .join('') ||
-          (mine
-            ? data.jobs.some((j) => ['awaiting', 'delivered'].includes(j.status))
-              ? ''
-              : emptyState('No active pickups', 'Find pickups', 'available')
-            : active
-              ? ''
-              : emptyState('No matching trips', 'Edit journey', 'journey'))
-    }
+    ${active ? '' : mine ? (data.jobs.length ? '' : emptyState('No active pickups', 'Find pickups', 'available')) : rows.length ? '<div id="routes"></div>' : emptyState('No matching trips', 'Edit journey', 'journey')}
     ${
       mine && data.jobs.some((j) => j.status === 'delivered')
         ? '<h2 class="upcomingTitle">Completed</h2>' +
           data.jobs
             .filter((r) => r.status === 'delivered')
+            .sort((a, b) => b.receivedAt - a.receivedAt)
             .map(
               (r) =>
-                `<div class="row" data-receipt="${esc(r.id)}"><b>${title(r)}</b><span>${lines(r.lines)}</span><span class="verified">${icon('check')} Delivered</span></div>`,
+                `<div class="row" data-receipt="${esc(r.id)}"><div><b>${title(r)}</b><small>${new Date(r.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</small></div><span>${lines(r.lines)}</span><span class="verified">${icon('check')} Delivered</span></div>`,
             )
             .join('')
         : ''
@@ -447,9 +437,7 @@ function volunteerBoard() {
       area = e.target.value;
       run('board');
     };
-  board
-    .querySelectorAll('[data-do=route]')
-    .forEach((b) => (b.onclick = () => routeDetails(rows[Number(b.dataset.id)])));
+  if ($('#routes')) routeList(rows);
 }
 function escName() {
   return data.user.name;
@@ -684,6 +672,7 @@ document.addEventListener('click', (event) => {
     },
     login: loginModal,
     simulate: benchmark,
+    directory: demoDirectory,
     switchDrive: () => run('switchDrive', { sample: !data.user.sample }),
 
     add: () => editLine(),

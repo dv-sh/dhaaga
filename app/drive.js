@@ -646,6 +646,19 @@ function board(state, user, input) {
 
 async function driveRequest(store, input, token) {
   const action = input.action;
+  if (action === 'directory') {
+    const state = await store.read();
+    return state.users
+      .filter((u) => u.demo)
+      .map((u) => {
+        const trip = state.jobs.find((j) => j.status === 'claimed' && j.volunteer === u.id);
+        const pending = state.jobs.some(
+          (j) => j.status === 'awaiting' && (j.volunteer === u.id || j.to === u.id),
+        );
+        const status = trip ? (trip.step ? 'In transit' : 'Claimed') : pending ? 'Awaiting receipt' : '';
+        return { ...publicUser(u), status };
+      });
+  }
   if (action === 'preview') {
     const state = await store.read();
     const sample =

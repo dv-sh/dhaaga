@@ -8,6 +8,10 @@ The user wants to learn how a full-stack app and AWS work while the agent handle
 
 ## Current pilot — start here
 
+- The 3009 sample drive has been populated with 77 fictional accounts. On the signed-out page use Browse all accounts. The route list searches centre names, items and age groups and shows ten more results at a time. Public directory data is limited to demo identities, roles and trip status.
+- To expand another local pilot database once, start it first and run `node app/populate.js .local/dhaaga-journeys.sqlite` with the intended SQLite path. The transaction adds fictional accounts, stock, requests and linked jobs to row 2 only. It leaves prior records in place. The delhiExpansion marker prevents repeat insertion. Seed deadlines are relative to the first run. Never commit SQLite databases.
+
+
 - The current browser demo is [Dhaaga](http://localhost:3009/drive.html) using .local/dhaaga-journeys.sqlite. Port 3008 is a second drive with its own database. Both use the same app. Preserve both databases.
 - web/thread.js and thread.css implement the account menu, profile editor, location picker, stitched stop sequence and feedback. Account settings and sign-out are under the avatar. All roles can edit phone numbers under Account settings. Shared demo accounts accept fictional numbers beginning with 000000 and four more digits. Use fictional names and numbers only. Volunteer defaults apply on sign-in without a guest search. Explicit journeys and device locations take priority. Device coordinates stay in memory. Browser location is opt-in with seven manual Delhi areas. Registered phone numbers stay out of the sample drive.
 - The server stores preferences only on the volunteer account and filters fields for other roles. The shared profile action cannot change role, username or demo status. Browser checks include a denied location request, reduced motion, manual origin selection, profile persistence, claim, both stops, pending receipt and receiving centre confirmation.

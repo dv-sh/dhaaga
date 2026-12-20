@@ -58,7 +58,7 @@ function welcome() {
  <label>Extra minutes<input type="number" required name="budget" min="0" max="180" value="${plan.budget ?? 20}"></label>
  <button class="action">Find pickups</button></form>
  <div class="resultsLine"><div id="found" role="status">Check your route before signing up.</div><select form="guest" name="drive" aria-label="Search drive"><option value="auto">Auto select drive</option><option value="sample">Sample drive</option><option value="real">Registered drive</option></select></div></section>
- <section class="try"><h2>Try the Delhi demo</h2>
+ <section class="try"><div class="demoHeading"><h2>Try the Delhi demo</h2>${button('Browse all accounts', 'directory')}</div>
  <div><b>Volunteer</b>${button('Volunteer as Dev', 'demo', 'volunteer')}${button('Volunteer as Tara', 'demo', 'second')}</div>
  <div><b>Collection centre</b>${button('Saket', 'demo', 'saket')}${button('Malviya Nagar', 'demo', 'malviya')}${button('Lajpat Nagar', 'demo', 'lajpat')}</div>
  <div><b>Donation centre</b>${button('Green Park', 'demo', 'green')}${button('Kalkaji', 'demo', 'kalkaji')}</div></section>`;
