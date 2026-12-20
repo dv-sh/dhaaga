@@ -4,11 +4,11 @@
 
 [Open the live demo](https://main.d2mqg34qa26fdk.amplifyapp.com/) | [How routes work](docs/DELIVERY.md) | [Run locally](#run-locally)
 
-A shelter needs socks this week and jackets before closing. The socks are closer. **Which trip should a volunteer take?**
+**It's 5:15 pm. A Delhi shelter needs 20 jackets by 6.** The nearest collection centre has socks the shelter needs later this week. The jackets are across town. Stopping for socks first could mean arriving too late.
 
-Dhaaga matches winter supplies to requests across Delhi. It checks opening hours and deadlines, puts urgent items first and suggests a second pickup when there’s time.
+Dhaaga checks what's in stock, when each centre closes and how long the trip will take. It recommends the urgent pickup first and suggests a second stop only if there's time.
 
-## What changes when urgency comes first?
+## How many urgent items arrive on time?
 
 ![With 143 trips each, Dhaaga got 267 urgent items there on time versus 174 for nearest-first. That is 93 more in the simulation.](docs/urgent-items.svg)
 
