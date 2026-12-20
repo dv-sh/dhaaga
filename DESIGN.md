@@ -15,7 +15,7 @@ The coordinator preview is opt-in. The original dashboard remains at /. Use the 
 
 ## Colour and light
 
-The header sun and moon control overrides the palette across pages. Winter artwork retains Delhi time. Use shared appearance tokens. Refresh feedback stays inside the button for 2.5 seconds.
+The header sun and moon control overrides the palette across pages. Winter artwork retains Delhi time. Use shared appearance tokens. Refresh feedback appears in a top-centre status message for 1.9 seconds. Decorative motion respects the system reduced-motion preference. Claimed trips use a stitched strip and timeline. Empty lists use a parcel outline and a single next action.
 
 Use web/theme.css for the common palette. Apply the phase to the body using Delhi time. Mist runs from 06:00 until 16:00, sunset until 18:00 and night until 06:00. The volunteer study also allows a manual override.
 

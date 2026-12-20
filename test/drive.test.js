@@ -245,3 +245,70 @@ test('urgent deadline blocks risky additions, then expired stock leaves offers',
   assert.ok(!(await dev()).offers.some((r) => r.from === 'saket'));
   await assert.rejects(dev('claim', direct), { status: 409 });
 });
+
+test('guest preview is aggregate only and signing up for sample routes hides personal info', async () => {
+  const { api, demo, read } = fixture();
+  const plan = { end: 'Connaught Place', mode: 'motor', budget: 15 };
+  const result = await api('preview', { plan });
+  assert.deepEqual(result, { count: 2, minutes: 9, sample: true });
+  assert.equal(read().sessions.length, 0);
+  assert.equal((await api('preview', { plan: { ...plan, budget: 1 } })).count, 0);
+  const { token } = await api('register', {
+    role: 'volunteer',
+    name: 'Private',
+    phone: '9000000001',
+    username: 'guest',
+    password: 'test-password',
+    previewSample: true,
+  });
+  const { offers } = await api('board', { plan }, token);
+  assert.equal(offers.length, result.count);
+  await api('claim', { ...offers[0], plan, load: [2] }, token);
+  const saket = await demo('saket');
+  const view = await saket();
+  assert.equal(view.jobs[0].volunteer, 'Sample volunteer');
+  assert.equal(view.jobs[0].phone, undefined);
+  await assert.rejects(api('switchDrive', { sample: false }, token), { status: 409 });
+});
+test('small loads only reserve selected quantities and leave the remainder claimable', async () => {
+  const { demo, read } = fixture();
+  const dev = await demo('volunteer'),
+    tara = await demo('second');
+  const r = (await dev()).offers[0];
+  for (const load of [[0], [-1], [1.1], [6], []])
+    await assert.rejects(dev('claim', { ...r, load }), { status: 400 });
+  await assert.rejects(dev('claim', { ...r, ...bundle(r), load: [2], extraLoad: [0, 0] }), { status: 400 });
+  assert.equal(read().stock[0].available, 5);
+  const j = (await dev('claim', { ...r, ...bundle(r), load: [2], extraLoad: [0, 3] })).jobs[0];
+  assert.deepEqual(
+    j.lines.map((l) => l.quantity),
+    [2, 3],
+  );
+  assert.deepEqual(
+    read().stock.map((s) => s.available),
+    [3, 4, 6, 4],
+  );
+  assert.equal(read().stock[0].total, 5);
+  const next = (await tara()).offers.find((o) => o.from === 'saket');
+  await tara('claim', next);
+  assert.equal(read().requests[0].reserved, 5);
+  await dev('release', current(j));
+  assert.deepEqual(
+    read().stock.map((s) => s.available),
+    [2, 4, 6, 7],
+  );
+});
+test('benchmark replays identical waves without touching drive records', async () => {
+  const { api, read } = fixture(),
+    before = read();
+  const a = await api('simulate', { waves: 10, seed: 51 });
+  assert.deepEqual(a, await api('simulate', { waves: 10, seed: 51 }));
+  assert.notDeepEqual(a, await api('simulate', { waves: 10, seed: 52 }));
+  for (const r of a.rows) {
+    assert.equal(r.units + r.unmet, a.demand);
+    assert.equal(r.deadlines + r.missed, a.deadlines);
+    assert.ok(r.trips <= a.volunteers && r.urgent <= a.urgent);
+    assert.ok(a.rows[2].urgent >= r.urgent);
+  }
+  assert.deepEqual(read(), before);
+});

@@ -45,7 +45,7 @@ function render(){
   document.title = (fourth?'Dhaaga':'Blanket Run')+' | Volunteer design previews';
   $('#journal').hidden = !fourth;
   $('#light').hidden=!fourth;
-  motionButton.hidden=!fourth;
+
   if(!fourth) journal = false;
   document.body.classList.toggle('journal',journal);
   $('#quiltProgress').hidden=!journal;

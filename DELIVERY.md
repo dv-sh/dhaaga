@@ -1,5 +1,29 @@
 # How Dhaaga plans a delivery
 
+## Try the new entry flow
+
+At /drive.html, try Saket to Connaught Place and search without logging in. The result gives a count and minimum added minutes without exposing private trip details. Sign in or register to see current matches. The search is rechecked and never reserves stock. Sample and registered trips are separate. The sample option hides personal details from demo centres.
+
+Open **Your load** before claiming. Choose two of five jackets. Three remain in stock and another volunteer can claim them. Optional stops have independent quantities. Each visited collection must contribute at least one item. If two were reserved but only one is physically present, report one at collection. That missing item reopens demand without creating imaginary stock.
+
+## Reproducible dispatch benchmark
+
+Open **Routing benchmark** in the footer or run `node app/simulation.js 42 40` for seed 42 and 40 waves. Each independent synthetic wave has five travellers, six collection points, four shelters and eight distinct item lots. The planner evaluates all candidates at 16:00 IST using a fixed simulated date. All algorithms see the same stock, opening hours, journey budgets and deadlines. A lot has a unique source. Volunteers take at most one trip and always complete accepted assignments. No real account data is read or modified.
+
+- Nearest takes the closest eligible first stop in volunteer order, breaking ties by added minutes. It does not add stops.
+- Dhaaga takes the first available recommendation in volunteer order, accepting the optional stop when available.
+- Batch uses dynamic programming over the set of assigned lots to jointly assign the five volunteers. It maximizes urgent units, then total units, then minimizes added minutes. It can choose direct or combined trips. It runs only in the simulator.
+
+Unfilled urgent lines count as missed deadlines. Total minutes to handoff exclude the trip onward. Added minutes include onward travel minus each traveller’s original journey. These estimates do not measure actual traffic, refusals or partial loads.
+
+| Seed 42, 200 volunteers | Urgent units on time | All units | Missed deadlines | Added minutes |
+| --- | ---: | ---: | ---: | ---: |
+| Nearest | 174 | 717 | 62 | 3532 |
+| Dhaaga | 267 | 716 | 46 | 3658 |
+| Batch | 288 | 912 | 44 | 4060 |
+
+The comparison changes both ranking and stop selection. Test multiple seeds and isolate individual changes before drawing conclusions about real delivery performance.
+
 ## Try a decision in the Delhi pilot
 
 Open [the drive](http://localhost:3008/drive.html), choose **Volunteer as Dev**, keep Saket as the starting area and open the Saket trip. Expand the contact at each end. Select the optional Malviya Nagar stop and watch the collection list, times and final handoff change. Toggle it off to compare.

@@ -1,21 +1,22 @@
 // Daily Delhi windows. Elapsed minutes may cross midnight.
 const { itemKey } = require('./scheduler');
-const areas = {
+const initialAreas = {
   Saket: [28.5245, 77.2066],
   'Hauz Khas': [28.5494, 77.2001],
   'Lajpat Nagar': [28.5677, 77.2433],
 };
 const destinations = {
-  ...areas,
+  ...initialAreas,
   'Connaught Place': [28.6328, 77.2197],
   'IIT Delhi': [28.545, 77.1926],
   'Green Park': [28.558, 77.207],
   Kalkaji: [28.539, 77.259],
 };
+const areas = destinations;
 const speeds = { walk: 5, cycle: 14, motor: 20 };
-function fits(lines, minutes, buffer = 0) {
+function fits(lines, minutes, buffer = 0, start = Date.now()) {
   return lines.every(
-    (l) => !l.deadline || Date.parse(l.deadline + '+05:30') >= Date.now() + (minutes + buffer) * 60000,
+    (l) => !l.deadline || Date.parse(l.deadline + '+05:30') >= start + (minutes + buffer) * 60000,
   );
 }
 const minute = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
@@ -134,7 +135,7 @@ function detour(
     const lines = pack(state, other, shelter, base);
     if (
       !lines.length ||
-      !fits([...base, ...reserved, ...lines], route.minutes, 5) ||
+      !fits([...base, ...reserved, ...lines], route.minutes, 5, plan.start) ||
       extraOverBudget(route.minutes - direct.minutes, plan)
     )
       continue;
@@ -170,7 +171,7 @@ function offers(state, centres, origin, now, plan = {}) {
       const normal = plan.end ? travel(origin, destinations[plan.end], plan.mode) : 0;
       const added = route.minutes + onward - normal;
       if (plan.end && added > plan.budget) continue;
-      const feasible = lines.filter((l) => fits([l], route.minutes));
+      const feasible = lines.filter((l) => fits([l], route.minutes, 0, plan.start));
       if (!feasible.length) continue;
       const journey = { ...plan, added, normal, onward };
       result.push({

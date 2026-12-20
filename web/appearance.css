@@ -77,10 +77,6 @@ html[data-appearance] body:is(.dhaaga, .desk) {
     background 0.15s,
     color 0.15s;
 }
-.live .synced {
-  background: var(--accent);
-  color: var(--on);
-}
 .live .journey {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);

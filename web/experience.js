@@ -1,0 +1,190 @@
+const places = [
+  'Saket',
+  'Hauz Khas',
+  'Lajpat Nagar',
+  'Green Park',
+  'Kalkaji',
+  'Connaught Place',
+  'IIT Delhi',
+];
+let previewSample;
+function icon(type) {
+  const paths = {
+    pin: 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0z M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    check: 'M4 12l5 5L20 6',
+    branch: 'M6 21V3m0 13c0-7 12-3 12-10V3m-3 3 3-3 3 3',
+    box: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 4.5l9 5',
+  };
+  return (
+    '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    paths[type] +
+    '"/></svg>'
+  );
+}
+function flash(message) {
+  const el = $('#toast');
+  clearTimeout(refreshTimer);
+  el.replaceChildren();
+  el.insertAdjacentHTML('beforeend', icon('check'));
+  el.append(document.createTextNode(message));
+  refreshTimer = setTimeout(() => el.replaceChildren(), message.length > 30 ? 4200 : 1900);
+}
+function emptyState(title, label, action) {
+  return '<div class="nothing">' + icon('box') + '<b>' + title + '</b>' + button(label, action) + '</div>';
+}
+function loginModal() {
+  form('Sign in', credentials(), (v) => run('login', v), 'Sign in');
+  dialog.insertAdjacentHTML('beforeend', button('Create an account', 'register'));
+}
+function welcome() {
+  heading('Deliver on your way', 'Delhi winter drive');
+  $('#tabs').innerHTML = button('Sign in', 'login') + button('Create an account', 'register');
+  const options = (selected) =>
+    places.map((p) => '<option ' + (selected === p ? 'selected' : '') + '>' + p + '</option>').join('');
+  board.innerHTML = `<section class="searchSection">
+ <form id="guest">
+ <label>From<select name="origin">${options(area)}</select></label>
+ <label>Going to<select name="end">${options(plan.end || 'Connaught Place')}</select></label>
+ <label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
+ <label>Extra minutes<input type="number" required name="budget" min="0" max="180" value="${plan.budget ?? 20}"></label>
+ <button class="action">Find pickups</button></form>
+ <div class="resultsLine"><div id="found" role="status">Check your route before signing up.</div><select form="guest" name="drive" aria-label="Search drive"><option value="auto">Auto select drive</option><option value="sample">Sample drive</option><option value="real">Registered drive</option></select></div></section>
+ <section class="try"><h2>Try the Delhi demo</h2>
+ <div><b>Volunteer</b>${button('Volunteer as Dev', 'demo', 'volunteer')}${button('Volunteer as Tara', 'demo', 'second')}</div>
+ <div><b>Collection centre</b>${button('Saket', 'demo', 'saket')}${button('Malviya Nagar', 'demo', 'malviya')}${button('Lajpat Nagar', 'demo', 'lajpat')}</div>
+ <div><b>Donation centre</b>${button('Green Park', 'demo', 'green')}${button('Kalkaji', 'demo', 'kalkaji')}</div></section>`;
+  const guest = $('#guest'),
+    found = $('#found');
+  $('[name=drive]').onchange = () => guest.requestSubmit();
+  guest.elements.mode.value = plan.mode || 'motor';
+  let version = 0;
+  guest.oninput = () => {
+    version++;
+    previewSample = undefined;
+    plan = {};
+    area = 'Saket';
+    found.textContent = 'Check your route before signing up.';
+  };
+  guest.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(guest)),
+      id = ++version;
+    area = v.origin;
+    plan = { end: v.end, mode: v.mode, budget: Number(v.budget) };
+    found.textContent = 'Checking routes…';
+    try {
+      const res = await api('preview', {
+        sample: guest.elements.drive.value === 'auto' ? undefined : guest.elements.drive.value === 'sample',
+      });
+      if (version !== id || !guest.isConnected || token) return;
+      previewSample = res.sample;
+      const label = res.sample ? 'Sample drive' : 'Delhi drive';
+      found.innerHTML = res.count
+        ? `${icon('check')}<div><b>${res.count} ${res.count === 1 ? 'trip' : 'trips'} found</b><small>${label} / from +${res.minutes} min</small></div><button class="action" data-do="register">Sign up to view</button>${button('Sign in', 'login')}`
+        : `${icon('box')}<div><b>No trips within ${plan.budget} min</b><small>${label} / Try another route</small></div>${plan.budget < 180 ? '<button class="outline" id="widen">Allow 10 more min</button>' : ''}`;
+      if ($('#widen'))
+        $('#widen').onclick = () => {
+          guest.elements.budget.value = Math.min(180, plan.budget + 10);
+          guest.requestSubmit();
+        };
+    } catch (error) {
+      if (id === version) found.textContent = error.message;
+    }
+  };
+}
+function amounts(id) {
+  return Array.from(document.querySelectorAll('#' + id + ' input'), (el) =>
+    el.value === '' ? -1 : Number(el.value),
+  );
+}
+function checkLoad(id) {
+  const group = $('#' + id);
+  const fields = [...group.querySelectorAll('input')];
+  const invalid = fields.find((el) => !el.checkValidity());
+  if (!invalid && fields.some((el) => el.valueAsNumber > 0)) return true;
+  group.open = true;
+  const target = invalid || fields[0];
+  target.focus();
+  if (!invalid) target.setCustomValidity('Choose at least one item at this stop.');
+  target.reportValidity();
+  target.setCustomValidity('');
+  return false;
+}
+function chosen(lines, id) {
+  const values = amounts(id);
+  return lines.map((l, i) => ({ ...l, quantity: values[i] })).filter((l) => l.quantity > 0);
+}
+function loadPicker(lines, id, label) {
+  return `<details class="loadPicker" id="${id}"><summary>${label} <output></output><span>Edit quantities</span></summary>
+ ${lines.map((l) => field(lineText(l) + ' / ' + l.quantity + ' available', id, l.quantity, 'number', 'min="0" max="' + l.quantity + '"')).join('')}
+ <small>Unclaimed items stay available.</small></details>`;
+}
+function stepControls(container) {
+  for (const input of container.querySelectorAll('input[type=number]')) {
+    if (!['count', 'quantity', 'load', 'extraLoad', 'replacementLoad'].includes(input.name)) continue;
+    const label = input.closest('label');
+    const group = document.createElement('div');
+    group.className = 'stepper';
+    label.after(group);
+    const title = label.textContent;
+    input.id = 'amount-' + container.querySelectorAll('.stepper').length;
+    label.htmlFor = input.id;
+    input.setAttribute('aria-label', title);
+    const min = Number(input.min),
+      max = Number(input.max);
+    const add = (name, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.setAttribute('aria-label', title + ' ' + name);
+      b.onclick = () => {
+        input.value = Math.min(max, Math.max(min, fn(Number(input.value) || 0)));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      group.append(b);
+    };
+    add('−', (n) => n - 1);
+    group.append(input);
+    add('+', (n) => n + 1);
+    if (min === 0) add('Zero', () => 0);
+    for (const n of [3, 5, 10]) if (max >= n) add('+' + n, (x) => x + n);
+  }
+}
+function benchmark() {
+  modal(
+    'Routing benchmark',
+    `<form id="bench"><label>Volunteers<select name="waves"><option value="10">50</option><option value="20">100</option><option selected value="40">200</option><option value="80">400</option></select></label>
+ ${field('Random seed', 'seed', 42, 'number', 'min="1" max="999999"')}<button class="action">Run simulation</button></form>
+ <div id="metrics" aria-live="polite"></div>
+ <details><summary>How it works</summary><p>Each synthetic wave has five volunteers, eight separate lots and the same time and stock limits across strategies. Each volunteer takes at most one trip.</p>
+ <p>Nearest takes the closest feasible pickup. Dhaaga accepts the first recommendation with its suggested stop. Batch compares assignments across all five people, prioritising urgent items, then total items, then less extra time.</p>
+ <p>Unfilled urgent requests count as missed. All accepted routes are assumed completed. No live stock is used.</p></details>`,
+  );
+  const form = $('#bench'),
+    out = $('#metrics');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    form.querySelector('button').disabled = true;
+    out.textContent = 'Comparing routes…';
+    try {
+      const v = Object.fromEntries(new FormData(form));
+      const r = await api('simulate', { seed: Number(v.seed), waves: Number(v.waves) });
+      const row = (name, key) =>
+        '<tr><th>' +
+        name +
+        '</th>' +
+        r.rows.map((s) => '<td>' + s[key].toLocaleString('en-IN') + '</td>').join('') +
+        '</tr>';
+      out.innerHTML = `<p>Synthetic Delhi routes / ${r.requests} requests / ${r.demand} items</p>
+     <h3>Urgent items delivered on time</h3>
+     ${r.rows.map((s) => `<div class="graph"><b>${s.name}</b><div><i style="width:${(100 * s.urgent) / r.urgent}%"></i></div><span>${s.urgent} / ${r.urgent}</span></div>`).join('')}
+     <table><thead><tr><th>Results</th><th>Nearest</th><th>Dhaaga</th><th>Batch</th></tr></thead><tbody>
+     ${row('Items delivered', 'units')}${row('Unmet items', 'unmet')}${row('Deadlines missed', 'missed')}${row('Trips', 'trips')}${row('Extra stops', 'detours')}${row('Minutes to handoff', 'minutes')}${row('Added travel & handoff min', 'extra')}</tbody></table>`;
+    } catch (error) {
+      out.textContent = error.message;
+    } finally {
+      form.querySelector('button').disabled = false;
+    }
+  };
+  form.requestSubmit();
+}

@@ -181,6 +181,14 @@ async function authenticate(store, action, input) {
       check(!state.users.some((u) => u.username === account.username), 'Username unavailable.', 409);
       state.users.push(account);
     }
+    if (
+      account.role === 'volunteer' &&
+      !account.demo &&
+      typeof input.previewSample === 'boolean' &&
+      !state.jobs.some((j) => j.volunteer === account.id && ['claimed', 'awaiting'].includes(j.status))
+    ) {
+      state.users.find((u) => u.id === account.id).sample = input.previewSample;
+    }
     state.sessions = state.sessions.filter((s) => s.until > Date.now());
     state.sessions.push({ key: hash(token), id: account.id, until: Date.now() + 8 * 3600000 });
   });
@@ -248,7 +256,8 @@ function adjust(state, user, input) {
 }
 
 function context(state, user, input) {
-  const sites = state.users.filter((u) => u.role !== 'volunteer' && u.demo === user.demo);
+  const sample = !!(user.demo || user.sample);
+  const sites = state.users.filter((u) => u.role !== 'volunteer' && !!u.demo === sample);
   const origin = input.coords
     ? coordinates(input.coords)
     : areas[Object.hasOwn(areas, input.area) ? input.area : 'Saket'];
@@ -325,6 +334,22 @@ function reserve(state, lines, sign) {
     );
   }
 }
+function selectLoad(lines, counts) {
+  if (counts === undefined) return lines;
+  check(Array.isArray(counts) && counts.length === lines.length, 'Check your load.');
+  const chosen = lines
+    .map((line, i) => {
+      const quantity = counts[i];
+      check(
+        Number.isInteger(quantity) && quantity >= 0 && quantity <= line.quantity,
+        'Choose a quantity within the available stock.',
+      );
+      return { ...line, quantity };
+    })
+    .filter((l) => l.quantity > 0);
+  check(chosen.length, 'Take at least one item per stop.');
+  return chosen;
+}
 function acceptExtra(state, job, option, input) {
   check(
     option &&
@@ -334,9 +359,10 @@ function acceptExtra(state, job, option, input) {
     'This detour has changed. Review the route again.',
     409,
   );
-  reserve(state, option.lines, 1);
+  const selection = selectLoad(option.lines, input.extraLoad);
+  reserve(state, selection, 1);
   job.directMinutes = job.minutes;
-  job.lines.push(...option.lines);
+  job.lines.push(...selection);
   job.via = option.via;
   job.stops = [...job.stops.slice(0, job.step), ...option.stops];
   job.minutes += option.extra;
@@ -376,6 +402,15 @@ function mutate(state, user, action, input) {
     throw new WorkflowError(403, 'Only volunteers can manage trips.');
   }
   const ctx = context(state, user, input);
+  if (action === 'switchDrive' && !user.demo) {
+    check(
+      !state.jobs.some((j) => j.volunteer === user.id && ['claimed', 'awaiting'].includes(j.status)),
+      'Finish your current handoff before switching drives.',
+      409,
+    );
+    user.sample = input.sample === true;
+    return;
+  }
   if (action === 'profile' && !user.demo) {
     Object.assign(user, phones(input, true));
     return;
@@ -404,8 +439,12 @@ function mutate(state, user, action, input) {
       step: 0,
       claimedAt: Date.now(),
     };
+    job.lines = selectLoad(job.lines, input.load);
+    job.anonymous = !!user.sample;
     reserve(state, job.lines, 1);
     if (input.via) acceptExtra(state, job, option, input);
+    delete job.units;
+    delete job.urgent;
     state.jobs.push(job);
     return;
   }
@@ -422,9 +461,10 @@ function mutate(state, user, action, input) {
       'Replacement stock changed. Refresh your trip.',
       409,
     );
-    reserve(state, available.lines, 1);
+    const replacements = selectLoad(available.lines, input.load);
+    reserve(state, replacements, 1);
     job.replaced = true;
-    for (const line of available.lines) {
+    for (const line of replacements) {
       const previous = job.lines.find(
         (l) => l.stock_id === line.stock_id && l.request_id === line.request_id,
       );
@@ -533,11 +573,11 @@ function board(state, user, input) {
           id: j.id,
           status: j.status,
           receivedAt: j.receivedAt,
-          ...(['short', 'delivered'].includes(j.status)
+          ...(j.anonymous || ['short', 'delivered'].includes(j.status)
             ? {}
             : driver(state.users.find((u) => u.id === j.volunteer))),
           shortages: (j.shortages || []).filter((l) => !supply || l.site === user.id),
-          volunteer: state.users.find((u) => u.id === j.volunteer).name,
+          volunteer: j.anonymous ? 'Sample volunteer' : state.users.find((u) => u.id === j.volunteer).name,
           lines: j.lines.filter((l) => !supply || l.site === user.id),
           stop: j.stops.find((s) => s.id === user.id),
           collected: j.stops.findIndex((s) => s.id === user.id) < j.step,
@@ -546,30 +586,32 @@ function board(state, user, input) {
   }
   const ctx = context(state, user, input);
   const options = offers(state, ctx.sites, ctx.origin, ctx.now, ctx.plan).map(decorate);
-  const jobs = own.map((j) => {
-    if (j.status !== 'claimed') return j;
-    const site = (stop) => ctx.sites.find((c) => c.id === stop.id);
-    const start = j.step ? site(j.stops[j.step - 1]).coords : ctx.origin;
-    const rest = timeline(start, j.stops.slice(j.step).map(site), ctx.now, true, j.journey?.mode);
-    return {
-      ...j,
-      collectionSignature: lineSignature(j.lines.filter((l) => l.site === j.stops[j.step].id)),
-      replacement: decorate(replacement(state, j, ctx)),
-      option: decorate(optionalStop(state, j, ctx)),
-      overdue: !j.step && Date.now() - j.claimedAt >= 10 * 60000,
-      late: rest && !fits(j.lines, rest.minutes),
-      callFirst: !rest,
-      remaining: rest?.minutes,
-      stops: rest ? [...j.stops.slice(0, j.step), ...rest.stops] : j.stops,
-    };
-  });
+  const jobs = own
+    .filter((j) => ctx.sites.some((s) => s.id === j.to))
+    .map((j) => {
+      if (j.status !== 'claimed') return j;
+      const site = (stop) => ctx.sites.find((c) => c.id === stop.id);
+      const start = j.step ? site(j.stops[j.step - 1]).coords : ctx.origin;
+      const rest = timeline(start, j.stops.slice(j.step).map(site), ctx.now, true, j.journey?.mode);
+      return {
+        ...j,
+        collectionSignature: lineSignature(j.lines.filter((l) => l.site === j.stops[j.step].id)),
+        replacement: decorate(replacement(state, j, ctx)),
+        option: decorate(optionalStop(state, j, ctx)),
+        overdue: !j.step && Date.now() - j.claimedAt >= 10 * 60000,
+        late: rest && !fits(j.lines, rest.minutes),
+        callFirst: !rest,
+        remaining: rest?.minutes,
+        stops: rest ? [...j.stops.slice(0, j.step), ...rest.stops] : j.stops,
+      };
+    });
   const visible = new Set();
   for (const r of [...options, ...jobs.filter((j) => j.status === 'claimed')]) {
     for (const stop of r.stops) visible.add(stop.id);
     if (r.option) visible.add(r.option.via);
   }
   return {
-    user: { ...publicUser(user), ...driver(user) },
+    user: { ...publicUser(user), ...driver(user), sample: !!user.sample },
     offers: options,
     jobs,
     centres: ctx.sites
@@ -580,6 +622,20 @@ function board(state, user, input) {
 
 async function driveRequest(store, input, token) {
   const action = input.action;
+  if (action === 'preview') {
+    const state = await store.read();
+    const sample =
+      input.sample === true ||
+      (input.sample !== false && !state.users.some((u) => !u.demo && u.role === 'shelter'));
+    const ctx = context(state, { demo: sample }, input);
+    const routes = offers(state, ctx.sites, ctx.origin, ctx.now, ctx.plan);
+    return {
+      sample,
+      count: routes.length,
+      minutes: routes.length ? Math.min(...routes.map((r) => r.journey.added)) : null,
+    };
+  }
+  if (action === 'simulate') return require('./simulation').simulate(input.seed, input.waves);
   if (['login', 'register', 'demo'].includes(action)) return authenticate(store, action, input);
   if (action === 'board') {
     const state = await store.read();

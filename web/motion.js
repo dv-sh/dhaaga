@@ -1,20 +1,15 @@
 // Motion is decorative. State updates and keyboard focus never wait on animation.
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const motionButton=document.querySelector('#motion');
+
 let paused=reduced.matches;
 function setMotion(value){
   paused=value;
 
   document.body.toggleAttribute("data-motion-opt-in",!paused);
   document.body.toggleAttribute('data-still',paused);
-  const label=paused?'Play motion':'Pause motion';
-  motionButton.title=label;
-  motionButton.setAttribute('aria-label',label);
-  motionButton.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-    <path d="${paused?'M6 3L21 12 6 21Z':'M5 4H10V20H5ZM14 4H19V20H14Z'}"/></svg>`;
   if(document.body.classList.contains('dhaaga')&&!journal)drawScene(document.body.dataset.phase);
 }
-motionButton.onclick=()=>setMotion(!paused);
+
 reduced.addEventListener('change',()=>setMotion(reduced.matches));
 setMotion(paused);
 

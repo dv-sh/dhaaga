@@ -105,7 +105,7 @@ function guardPickup(button, complete, slide=false){
 function pickupSelectors(){
   const controls=document.createElement('div');
   controls.className='selectors';
-  document.querySelector('#motion').before(controls);
+  document.querySelector('header').append(controls);
   const pin=document.querySelector('header label svg').outerHTML;
   const sky='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 17h20M5 21h14M6 15a6 6 0 0 1 12 0M12 2v4M3 6l3 3m15-3-3 3"/></svg>';
   const scenes=['Follows local time','Morning fog','Evening light','Snow and moonlight'];
