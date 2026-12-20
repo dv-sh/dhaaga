@@ -102,10 +102,37 @@ function welcome() {
     }
   };
 }
+function urgentFirst(a, b) {
+  return Number(!!b.priority) - Number(!!a.priority);
+}
+function quantityFields(lines, name) {
+  return lines
+    .map((line, index) => ({ ...line, index }))
+    .sort(urgentFirst)
+    .map((l) => {
+      const urgent = l.priority ? ' <em>Urgent</em>' : '';
+      const available = name === 'count' ? '' : ' <small>' + l.quantity + ' available</small>';
+      return (
+        '<div class="quantityRow">' +
+        field(
+          '<span>' + lineText(l) + urgent + '</span>' + available,
+          name,
+          l.quantity,
+          'number',
+          `min="0" max="${l.quantity}" data-index="${l.index}"`,
+        ) +
+        '</div>'
+      );
+    })
+    .join('');
+}
 function amounts(id) {
-  return Array.from(document.querySelectorAll('#' + id + ' input'), (el) =>
-    el.value === '' ? -1 : Number(el.value),
-  );
+  // The server expects the original offer order, even when urgent items appear first.
+  const values = [];
+  for (const el of document.querySelectorAll('#' + id + ' input')) {
+    values[el.dataset.index] = el.value === '' ? -1 : Number(el.value);
+  }
+  return values;
 }
 function checkLoad(id) {
   const group = $('#' + id);
@@ -125,8 +152,8 @@ function chosen(lines, id) {
   return lines.map((l, i) => ({ ...l, quantity: values[i] })).filter((l) => l.quantity > 0);
 }
 function loadPicker(lines, id, label) {
-  return `<details class="loadPicker" id="${id}"><summary>${label} <output></output><span>Change amounts</span></summary>
- ${lines.map((l) => field(lineText(l) + ' / ' + l.quantity + ' available', id, l.quantity, 'number', 'min="0" max="' + l.quantity + '"')).join('')}
+  return `<details class="loadPicker" id="${id}"><summary>${label} <output></output><span>Change quantities</span></summary>
+ ${quantityFields(lines, id)}
  <small>Others can take the items you leave.</small></details>`;
 }
 function stepControls(container) {

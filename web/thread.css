@@ -644,17 +644,37 @@ html:not([data-appearance]) .live[data-phase='night'] {
   font-size: 18px;
   margin: 0;
 }
-.live #counts .stepper,
-.live #counts label {
-  margin: 0;
+.live .quantityRow {
   display: flex;
+  justify-content: space-between;
   align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  grid-column: 1/-1;
+}
+.live .quantityRow + .quantityRow {
+  border-top: 1px solid var(--line);
+}
+.live .quantityRow .stepper,
+.live :is(#counts, .loadPicker) .quantityRow label {
+  margin: 0;
+  gap: 4px;
+}
+.live .quantityRow .stepper {
+  flex-wrap: nowrap;
+}
+.live .quantityRow label small {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.live .quantityRow label em {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 14px;
 }
 .live #counts .stepper input {
   width: 70px;
-}
-.live #counts .stepper {
-  justify-content: flex-end;
 }
 .live .weaveMeter {
   display: flex;

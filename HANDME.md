@@ -1,5 +1,9 @@
 # Blanket Run handoff
 
+## Volunteer settings and quantities
+
+Use common words such as “Picked up” and “Delivered”. Show when the centre still needs to confirm. Route choices belong in “Deliver on my way” for the current search. Account settings no longer set trip defaults. In `web/experience.js`, `quantityFields` puts urgent items first. Keep the original index on each input so `amounts` returns quantities in server order for bookings, extra stops, replacements and pickup confirmation.
+
 ## Trip item lists
 
 In the live app, use `itemList` in `web/drive.js` for all trip details. It groups matching items by name, age group, urgency and deadline for display only. Each pickup shows its own quantities. The last stop shows the combined delivery. Keep missing items separate from totals and keep collection centres limited to their own lines in `app/drive.js`. Only a receiving centre with an unconfirmed drop-off can confirm a delivery.

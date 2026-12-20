@@ -34,7 +34,8 @@ async function demoDirectory() {
   }
 }
 function routeSummary(r) {
-  const first = r.lines
+  const first = [...r.lines]
+    .sort(urgentFirst)
     .slice(0, 3)
     .map((l) => l.quantity + ' × ' + lineText(l))
     .join(', ');

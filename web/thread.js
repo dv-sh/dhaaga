@@ -41,22 +41,16 @@ document.addEventListener('focusin', (e) => {
 });
 function settingsPanel() {
   const u = data.user,
-    v = u.role === 'volunteer',
-    pref = u.preferences || {};
+    v = u.role === 'volunteer';
   const name = field(v ? 'Display name' : 'Centre name', 'name', u.name, 'text', 'maxlength="80"');
-  const defaults = `<h3>Usual journey</h3><label>Starting area<select name="home">${placeOptions(pref.home || area)}</select></label>
- <div class="pair"><label>Travel by<select name="mode"><option value="motor">Car or scooter</option><option value="cycle">Bicycle</option><option value="walk">Walking</option></select></label>
- ${field('Extra minutes', 'budget', pref.budget ?? 20, 'number', 'min="0" max="180"')}</div>`;
   form(
     'Account settings',
-    `<small>${u.demo ? 'Shared demo / Use made-up numbers only' : esc(u.username)}</small>${name}${v ? mobile(u) + defaults : details(u)}`,
+    `<small>${u.demo ? 'Shared demo / Use made-up numbers only' : esc(u.username)}</small>${name}${v ? mobile(u) : details(u)}`,
     (values) => {
-      if (v) values.budget = Number(values.budget);
       run('profile', values, 'Settings saved');
     },
     'Save changes',
   );
-  if (v) $('#edit [name=mode]').value = pref.mode || 'motor';
 }
 function placeOptions(selected) {
   return places
@@ -145,7 +139,7 @@ function tripTicket(job) {
        s,
        i,
      ) => `<li style="--order:${i}" ${i === job.step ? 'aria-current="step"' : ''}>${threadMark(i, job.step, count)}
- <small>${i < job.step ? 'Collected' : i === job.step ? 'Next stop' : i === count - 1 ? 'Deliver' : 'Collect'}${i < job.step ? '' : ' / ' + (s.arrival || 'Call ahead')}</small>
+ <small>${i < job.step ? 'Picked up' : i === job.step ? 'Next stop' : i === count - 1 ? 'Deliver' : 'Pick up'}${i < job.step ? '' : ' / ' + (s.arrival || 'Call ahead')}</small>
  <b>${esc(centre(s.id).name)}</b></li>`,
    )
    .join('')}</ol>
@@ -178,7 +172,7 @@ function markChange(action, payload) {
       action === 'claim'
         ? 'Pickup booked'
         : action === 'advance' && !payload.counts
-          ? 'Items dropped off'
+          ? 'Delivered. Waiting for the centre to confirm.'
           : 'Trip updated';
   }
   setTimeout(() => node.classList.remove('justSaved'), 1600);
