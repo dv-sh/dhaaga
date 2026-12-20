@@ -1,14 +1,14 @@
 # How Dhaaga plans a delivery
 
-## Try the new entry flow
+## Try a route
 
-At /drive.html, try Saket to Connaught Place and search without logging in. The result gives a count and minimum added minutes without exposing private trip details. Sign in or register to see current matches. The search is rechecked and never reserves stock. Sample and registered trips are separate. The sample option hides personal details from demo centres.
+At /drive.html, try Saket to Connaught Place and search without logging in. The result gives up to three matching trips without exposing private trip details. Sign in or register to see current matches. The search is rechecked and never reserves stock. Sample and registered trips are separate. The sample option hides personal details from demo centres.
 
 Open **Your load** before claiming. Choose two of five jackets. Three remain in stock and another volunteer can claim them. Optional stops have independent quantities. Each visited collection must contribute at least one item. If two were reserved but only one is physically present, report one at collection. That missing item reopens demand without creating imaginary stock.
 
-## Reproducible dispatch benchmark
+## Simulation
 
-Open **Routing benchmark** in the footer or run `node app/simulation.js 42 40` for seed 42 and 40 waves. Each independent synthetic wave has five travellers, six collection points, four shelters and eight distinct item lots. The planner evaluates all candidates at 16:00 IST using a fixed simulated date. All algorithms see the same stock, opening hours, journey budgets and deadlines. A lot has a unique source. Volunteers take at most one trip and always complete accepted assignments. No real account data is read or modified.
+Open **Compare routes** in the footer or run `node app/simulation.js 42 40` for seed 42 and 40 waves. Each independent synthetic wave has five travellers, six collection points, four shelters and eight distinct item lots. The planner evaluates all candidates at 16:00 IST using a fixed simulated date. All algorithms see the same stock, opening hours, journey budgets and deadlines. A lot has a unique source. Volunteers take at most one trip and always complete accepted assignments. No real account data is read or modified.
 
 - Nearest takes the closest eligible first stop in volunteer order, breaking ties by added minutes. It does not add stops.
 - Dhaaga takes the first available recommendation in volunteer order, accepting the optional stop when available.
@@ -16,17 +16,27 @@ Open **Routing benchmark** in the footer or run `node app/simulation.js 42 40` f
 
 Unfilled urgent lines count as missed deadlines. Total minutes to handoff exclude the trip onward. Added minutes include onward travel minus each traveller’s original journey. These estimates do not measure actual traffic, refusals or partial loads.
 
-| Seed 42, 200 volunteers | Urgent units on time | All units | Missed deadlines | Added minutes |
-| --- | ---: | ---: | ---: | ---: |
-| Nearest | 174 | 717 | 62 | 3532 |
-| Dhaaga | 267 | 716 | 46 | 3658 |
-| Batch | 288 | 912 | 44 | 4060 |
+### What the three methods did
 
-The comparison changes both ranking and stop selection. Test multiple seeds and isolate individual changes before drawing conclusions about real delivery performance.
+Test 42 uses 200 volunteers in 40 groups. Of the 1,578 items requested, 484 were urgent. Urgent items are included in the total.
+
+| Result | Nearest first | Dhaaga | Group plan |
+| :--- | ---: | ---: | ---: |
+| Urgent items on time | 174 | 267 | 288 |
+| All items delivered | 717 | 716 | 912 |
+| Trips | 143 | 143 | 147 |
+| Trips with an extra stop | 0 | 3 | 19 |
+| Extra minutes across all trips | 3,532 | 3,658 | 4,060 |
+
+Dhaaga used 126 more minutes across 143 trips. That works out to about 53 seconds per trip. The comparison changes both route ranking and optional stops, so it cannot isolate the effect of either change.
+
+### Repeat the comparison
+
+Run `node scripts/compare.js` from the project root. Across test numbers 1–100, Dhaaga got 31,061 urgent items there on time, compared with 21,234 for nearest-first. Group planning reached 33,803. These runs all use the same [scenario generator](../app/simulation.js) and [route rules](../app/routing.js). The results tell us how these rules behave under those assumptions. Real volunteers can decline a stop, take fewer items or face traffic.
 
 ## Try a decision in the Delhi pilot
 
-Open [the drive](http://localhost:3008/drive.html), choose **Volunteer as Dev**, keep Saket as the starting area and open the Saket trip. Expand the contact at each end. Select the optional Malviya Nagar stop and watch the collection list, times and final handoff change. Toggle it off to compare.
+Open [the drive](http://localhost:3000/drive.html?local), choose **Volunteer as Dev**, keep Saket as the starting area and open the Saket trip. Expand the contact at each end. Select the optional Malviya Nagar stop and watch the collection list, times and final handoff change. Toggle it off to compare.
 
 | Plan from Saket | What Green Park receives | Estimated volunteer time |
 | --- | --- | --- |
@@ -37,11 +47,11 @@ Open [the drive](http://localhost:3008/drive.html), choose **Volunteer as Dev**,
 
 The last option adds six minutes for Dev. It saves an estimated 18 volunteer minutes if both people would start in Saket. Two volunteers leaving together could finish earlier by the clock. One trip uses less combined effort. An urgent delivery with a hard deadline could justify sending both.
 
-Claiming the direct trip leaves the second collection free for someone else. After claiming, look in **My pickups**. A new offer can appear when you refresh, even after you collect the jackets. You can skip an accepted extra stop after the first collection and before collecting the extra items. Only those extra items return to availability. Try a separate browser tab as Tara or Green Park and refresh to see which items remain.
+Claiming the direct trip leaves the second collection free for someone else. After claiming, check **Current trip**. A new offer can appear when you refresh, even after you collect the jackets. You can skip an accepted extra stop after the first collection and before collecting the extra items. Only those extra items return to availability. Try a separate browser tab as Tara or Green Park and refresh to see which items remain.
 
 ## Deliver on my way
 
-From Saket choose **Deliver on my way**, Connaught Place, car or scooter. Direct travel takes an estimated 48 minutes. Green Park adds nine minutes (24 to complete the delivery plus 33 onward). At a ten-minute limit the Malviya Nagar addition disappears. At 15 minutes the complete 63-minute journey fits. The budget includes handoffs, waiting and onward travel. Destination choices are seven sample Delhi areas. The trip stores the chosen destination area and estimated durations. Device coordinates are transient.
+Choose **Deliver on my way** and enter a starting point and destination. Added time is the estimated journey with a delivery minus the journey without it. From Saket to Connaught Place, for example, a 48-minute direct journey becomes 57 minutes with a stop at Green Park. The simulator varies travel modes and time limits internally. The live form asks for locations only.
 
 Set **Deliver by** on a receiving centre request in Delhi time. A direct handoff must finish before or at that time. Optional insertions must leave at least five minutes on all included deadlines. A later change can flag an active trip as at risk. An expired line stays visible to the centre for extension. Routing uses planned travel, not measured delay since departure.
 
@@ -50,11 +60,11 @@ Set **Deliver by** on a receiving centre request in Delhi time. A direct handoff
 - Each registered volunteer needs a primary mobile and can add a different alternate. Participating centres see contacts during active and pending handoffs, along with their scheduled ETA. Pickup confirmations recalculate future arrival times. Refresh the other tab to see changes.
 - All trips start now, so one active claim is allowed. The dashboard prompts after ten minutes without a first pickup. The reminder is in-app only. There is no unattended cancellation or expiry. Release is possible before collection.
 - Edit each count before confirming collection. A shortage removes phantom stock and reopens unmet demand in the same write. Collect zero across the entire trip and it closes without delivery. A direct trip can suggest a replacement stop. If a second stop is already scheduled, matching stock there can be added explicitly. Try adding two adult jackets at Malviya Nagar after claiming both stops, then collect three of five at Saket. No third stop is inserted.
-- Slide to report a handoff. Supplies stay reserved until the assigned donation centre reviews the list and confirms it. The volunteer may take another trip while awaiting receipt. The centre can leave a mismatch pending and call the volunteer. Formal disputes and partial receipt adjustments remain open work.
+- Choose **Mark delivered** at the final stop. Supplies stay reserved until the assigned donation centre reviews the list and confirms it. The volunteer may take another trip while awaiting receipt. The centre can leave a mismatch pending and call the volunteer. Formal disputes and partial receipt adjustments remain open work.
 
 ## What the original coordinator planned
 
-The public coordinator at /?desk uses [scheduler.js](app/scheduler.js) and [workflow.js](app/workflow.js). It answers “Which collection points should we send volunteers to for this shelter?” The account pilot answers “Which useful trip can I take from here now?” These use separate records. A coordinator booking does not appear in the pilot.
+The public coordinator at /?desk uses [scheduler.js](../app/scheduler.js) and [workflow.js](../app/workflow.js). It answers “Which collection points should we send volunteers to for this shelter?” The account pilot answers “Which useful trip can I take from here now?” These use separate records. A coordinator booking does not appear in the pilot.
 
 1. **Count unmet demand.** For every request line, subtract delivered and reserved quantities from the requested total. Five requested, one received and two on the way leaves two to find. The item name ignores case. Age group must match exactly. An ungrouped blanket is a separate variant. The current version puts high-priority lines first when allocating.
 2. **Find possible sources.** Ignore empty stock and items the shelter does not need. Group remaining stock by collection point. The coordinator supplies estimated minutes from each point to the shelter.
@@ -66,7 +76,7 @@ For example, imagine two small points five and six minutes from a shelter with c
 
 ## How the account pilot makes a suggestion
 
-[Routing](app/routing.js) works with [accounts, reservations and trips](app/drive.js). Each refresh calculates candidate routes. Selecting an offer does not hold stock. Claiming one does.
+[Routing](../app/routing.js) works with [accounts, reservations and trips](../app/drive.js). Each refresh calculates candidate routes. Selecting an offer does not hold stock. Claiming one does.
 
 - **Start.** A manual area supplies sample coordinates. With permission, the browser requests one device position and reports estimated accuracy. That position is sent to the server for route calculations and excluded from stored trip data. Choose an area to clear it. Centre coordinates are saved. After a collection the last confirmed stop anchors the next estimate. There is no continuous tracking.
 - **Match.** For each collection and receiving pair in the same drive, fill matching outstanding lines from available stock. Adults and children never substitute for each other. Direct offers with any urgent units come first, then fewer added journey minutes, then shorter duration, then larger loads. An urgent trip can outrank a much closer ordinary trip. This is a deliberate simple heuristic.

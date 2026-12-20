@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="244" viewBox="0 0 960 244" role="img" aria-labelledby="title desc">
+  <title id="title">93 more urgent items on time</title>
+  <desc id="desc">Delhi simulation 42. Of 484 urgent items, nearest-first delivered 174 on time and Dhaaga delivered 267 on time.</desc>
+  <defs>
+    <pattern id="knit" width="10" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0 5 5 10 0" stroke="#103737" stroke-opacity=".18" stroke-width="2" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="244" rx="18" fill="#102b2b"/>
+  <rect x="9" y="9" width="942" height="226" rx="12" stroke="#62837c" stroke-dasharray="5 6" fill="none"/>
+  <g font-family="Arial,Helvetica,sans-serif" fill="#f6faf3">
+    <text x="38" y="62" font-size="38" font-weight="700"><tspan fill="#ffab79">93 more</tspan> urgent items on time</text>
+    <text x="39" y="95" font-size="20" fill="#c2d8d1">Delhi simulation  /  484 urgent items requested  /  143 trips per method</text>
+    <g font-size="23" font-weight="bold">
+      <text x="39" y="150">Nearest first</text>
+      <text x="39" y="205">Dhaaga</text>
+    </g>
+    <!-- Both lengths use the same linear scale, two pixels per item. -->
+    <g transform="translate(224 126)">
+      <rect width="348" height="29" rx="4" fill="#a3c6bf"/>
+      <rect width="348" height="29" rx="4" fill="url(#knit)"/>
+      <path d="M330 0v29m8-29v29" stroke="#48706b" stroke-width="3"/>
+      <path d="M348 3l10 -1m-10 7h11m-11 6h10m-10 6h11m-11 5l10 1" stroke="#a3c6bf" stroke-width="3"/>
+      <text x="375" y="24" font-size="28" font-weight="700">174</text>
+    </g>
+    <g transform="translate(224 181)">
+      <rect width="534" height="29" rx="4" fill="#ffab79"/>
+      <rect width="534" height="29" rx="4" fill="url(#knit)"/>
+      <path d="M516 0v29m8-29v29" stroke="#a35230" stroke-width="3"/>
+      <path d="M534 3l10 -1m-10 7h11m-11 6h10m-10 6h11m-11 5l10 1" stroke="#ffab79" stroke-width="3"/>
+      <text x="561" y="24" font-size="28" font-weight="700" fill="#ffab79">267</text>
+    </g>
+  </g>
+  <g stroke="#ffab79" stroke-width="4" fill="none" stroke-linecap="round">
+    <circle cx="866" cy="65" r="30"/>
+    <path d="M838 55Q857 39 886 44M837 67Q856 51 893 54M840 77Q864 61 896 65M848 88Q877 71 895 76M855 38L861 44M868 35L875 43M884 90Q904 115 918 92"/>
+  </g>
+</svg>

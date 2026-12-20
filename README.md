@@ -1,59 +1,60 @@
-# Blanket Run
+# Dhaaga
 
-[Open Dhaaga on AWS Amplify](https://main.d2mqg34qa26fdk.amplifyapp.com/). The public demo uses shared fictional accounts and Delhi centre hours. Use made-up details only.
+**Weaving warmth together**
 
-**Dhaaga pilot** — run `node server.js` and open [the account workspace](http://localhost:3000/drive.html) on the default port. Choose Volunteer as Dev and review the optional stop on the Saket trip. See [how delivery planning works](DELIVERY.md). Use fictional data only. The public coordinator below remains a separate demo.
+[Open the live demo](https://main.d2mqg34qa26fdk.amplifyapp.com/) | [How routes work](docs/DELIVERY.md) | [Run locally](#run-locally)
 
-Blanket Run helps a winter donation drive match stock at collection points to shelter requests and coordinate volunteer pickups.
+A shelter needs socks this week and jackets before closing. The socks are closer. **Which trip should a volunteer take?**
 
-For the project context, architecture, and current status, see [HANDME.md](HANDME.md).
+Dhaaga matches winter supplies to requests across Delhi. It checks opening hours and deadlines, puts urgent items first and suggests a second pickup when there’s time.
+
+## What changes when urgency comes first?
+
+![With 143 trips each, Dhaaga got 267 urgent items there on time versus 174 for nearest-first. That is 93 more in the simulation.](docs/urgent-items.svg)
+
+| Simulation result | Nearest pickup first | Dhaaga |
+| :--- | ---: | ---: |
+| Urgent items on time | 174 | **267** |
+| All items delivered | 717 | 716 |
+| Trips | 143 | 143 |
+| Extra time per trip | 24.7 min | 25.6 min |
+
+Dhaaga took **53 extra seconds per trip** on average. Nearly the same number of items arrived, but more of them met urgent needs.
+
+[**Try it in the demo**](https://main.d2mqg34qa26fdk.amplifyapp.com/) → **Compare routes** at the bottom of the page → **Run test**. Keep the defaults of 200 volunteers and test number 42. No sign-in needed.
+
+<details>
+<summary><strong>Did it hold up across other tests? What if we plan everyone together?</strong></summary>
+
+Dhaaga beat nearest-first on urgent items in **100 of 100** test runs using test numbers 1–100. Both methods saw the same requests in each run. These are simulated trips with estimated travel times. Everyone accepts their assigned route and completes it.
+
+The third method in the demo plans for five volunteers at once. It delivered **288 urgent items on time** and **912 items overall** in test 42. It has the advantage of knowing the whole group’s plans up front. The live app recommends a trip to each volunteer as they arrive.
+
+[See the assumptions and full comparison](docs/DELIVERY.md#simulation) or run `node scripts/compare.js` to repeat all 100 tests.
+
+</details>
+
+## Follow a donation
+
+1. **Collection centres** list available supplies, opening hours and contacts.
+2. **Donation centres** request items and flag urgent needs with a deadline.
+3. **Volunteers** choose a route, adjust quantities and decide whether to take an extra stop. Booking reserves the items so another volunteer cannot take the same stock.
+4. **The receiving centre** confirms what arrived. If the volunteer found fewer items at pickup, the missing quantity is available for another trip.
+
+The public demo uses shared fictional accounts and Delhi centre hours. Use made-up details only.
 
 ## Run locally
 
-Use Node.js 24. The prototype uses fictional data and runs without npm installs or AWS credentials.
+With Node.js 24, run `node server.js` and open [Dhaaga](http://localhost:3000/drive.html?local). SQLite runs locally without AWS credentials or an npm install.
 
-```powershell
-node server.js
+```sh
+node --test                     # Run the tests
+node app/simulation.js 42 40    # Repeat the table above
+node scripts/compare.js         # Check 100 runs
 ```
 
-Open http://127.0.0.1:3000. The default SQLite database is in `.local/`. For a fresh session that resets when the server stops, run `$env:BLANKET_RUN_DB = ':memory:'` before starting the server.
+## Built on AWS
 
-## Try the demo
+Amplify hosts the site. API Gateway sends requests to Lambda. A conditional write in DynamoDB saves the booking, stock and request together. When two volunteers race for the same items, the second request must recheck availability.
 
-### Automatic scheduling
-
-1. Click **Try sample plan**, then **Preview plan**. The sample shelter needs 5 jackets, 7 pairs of socks and 4 caps.
-2. The coordinator's suggested plan uses Lajpat Nagar Collection Depot for one 20-minute trip. Nearest-first uses two trips totalling 27 minutes.
-3. Click **Schedule plan**, switch to **Volunteer**, and compare the routes for Nizamuddin Winter Shelter. Change **Starting area** from Saket to Lajpat Nagar. The fastest route changes with the starting area. The place names are in Delhi and the locations, stock, and travel estimates are illustrative.
-4. Claim one option. The app opens **My pickups**, where you can see the selected collection point, the shelter, and what to carry. Other routes for the same bundle disappear from **Find pickups**. When the volunteer chooses a different collection point, the reservation moves there in the same database update as the claim.
-5. Confirm delivery in **My pickups**. The completed pickup moves to **Delivered pickups** on that page.
-6. To try an add-on before delivery, add a request for scarves at Nizamuddin Winter Shelter and add scarves to the claimed pickup's collection point. Return to **My pickups** and click **Take extra items?**.
-
-The volunteer board marks the shortest approach as **Closest pickup**, even if a different option is **Fastest for you** overall. The sample bundle also shows **Needed today**, **Completes the request**, and **Easy to carry**. The last badge requires a known estimated weight of 5 kg or less.
-
-Use **Optimize pickups** for other shelter requests. Enter estimated one-way travel minutes from each matching collection point. The planner adds eight minutes of handling per trip, compares combinations of up to 12 collection points, and shows any shortage before it reserves stock. There is no maps API or live traffic input.
-
-### Claim conflict and revision
-
-1. In the coordinator view, find the 20 blankets reserved for Lodhi Colony Night Shelter. The IIT Delhi collection desk has 10 of its 30 blankets available.
-2. Open the volunteer view in two tabs. Select Asha in one and Kabir in the other before claiming the same pickup from both. One claim succeeds and the other tab reports that it was already claimed.
-3. In the coordinator view, click **Revise** and set the shelter total and pickup quantity to 12. The desk now has 18 available, and the shelter still shows zero delivered.
-4. In the successful volunteer's tab, refresh and mark the pickup delivered. The shelter now shows 12 delivered and zero reserved.
-
-The browser calls an HTTP API. The API runs the rules in [app/workflow.js](app/workflow.js), then saves the result. Local SQLite checks and writes within one transaction. The AWS version reads a version number from DynamoDB and only writes if that version still matches. A competing request rereads the latest state and reruns the same rules before attempting another write.
-
-```powershell
-node --test
-```
-
-The integration test sends competing requests to two local server processes sharing a database, changes the allocation after a claim, checks who may confirm delivery, and verifies persistence after a restart.
-
-## AWS deployment
-
-Open `drive.html` for the account-based Dhaaga app. The separate coordinator prototype uses `index.html`. Use fictional data only. The public API permits sample logins and does not verify centre identities. The DynamoDB implementation stores one drive in one versioned item, sized for this prototype.
-
-1. In an authorized AWS account, use the AWS SAM CLI from this directory to run `sam build` and `sam deploy --guided`. For the local presentation set `AllowedOrigin` to `http://localhost:3009` and `DelhiDemo` to `true` for the expanded sample on a new drive. The stack creates API Gateway, Lambda, a DynamoDB table, and the Lambda execution role.
-2. Save the stack’s `ApiBaseUrl` in `.local/api-3009.txt` without an `/api` suffix. Run `$env:PORT=3009; node server.js` in PowerShell and open `http://localhost:3009/drive.html`. Add `?local` for SQLite.
-3. For Amplify Hosting, run `python scripts/package-site.py <ApiBaseUrl>` with the API origin. Manually deploy `.local/dhaaga-site.zip` to the main branch of an Amplify WEB app. Set `HostedOrigin` on the SAM stack to the HTTPS branch origin without a trailing slash, keeping `AllowedOrigin` set for the local dashboard. The archive uses the account app as both the root page and `drive.html`. Every frontend change needs a fresh archive and deployment. CORS does not restrict direct API calls.
-
-AWS deployment requires a signed-in account with permissions to create the resources. Keep credentials outside the repository and browser code.
+[Routing code](app/routing.js) | [Booking logic](app/drive.js) | [Database writes](app/lambda.js) | [AWS setup](docs/SETUP.md) | [Infrastructure](template.yaml)
