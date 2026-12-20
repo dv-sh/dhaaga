@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="174" viewBox="0 0 960 174" role="img" aria-labelledby="title">
+<title id="title">Dhaaga — Weaving warmth together</title>
+<rect x="0" y="0" width="960" height="174" rx="18" fill="#102b2b"/><rect x="9" y="9" width="942" height="156" rx="12" stroke="#62837c" stroke-dasharray="5 6" fill="none"/>
+<text x="57" y="93" font-family="Georgia, serif" text-anchor="start" font-weight="700" font-size="78" fill="#fff4dc">Dhaaga</text>
+<text x="60" y="139" font-family="Arial, Helvetica, sans-serif" text-anchor="start" font-weight="400" font-size="26" fill="#ffad77">Weaving warmth together</text>
+<path d="M362 81C399 89 430 31 455 59S411 90 436 50S504 38 541 64" fill="none" stroke="#ffad77" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><path d="M362 81C399 89 430 31 455 59S411 90 436 50S504 38 541 64" fill="none" stroke="#94452f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 7"/><g transform="translate(508 7) scale(.64)">
+<path id="yarn" d="M4 197C81 246 61 133 26 157S89 213 66 93" fill="none" stroke="#e84324" stroke-width="4" stroke-linecap="round" stroke-dasharray="450"/>
+<defs>
+ <linearGradient id="morning" x2="0" y2="1"><stop stop-color="#ffcc82"/><stop offset="1" stop-color="#fff4d1"/></linearGradient>
+ <linearGradient id="evening" x2="0" y2="1"><stop stop-color="#ffec8b"/><stop offset=".6" stop-color="#ff9b2f"/><stop offset="1" stop-color="#ed5245"/></linearGradient>
+ <linearGradient id="mistBank" x2="0" y2="1"><stop stop-color="#fbfffa" stop-opacity=".85"/><stop offset="1" stop-color="#dde9de" stop-opacity=".14"/></linearGradient>
+ <pattern id="knit" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 1l5 5 5-5" stroke="#ac3421" fill="none" stroke-width="2"/></pattern>
+ <g id="tree"><path fill="#347458" d="M-2 0C-83 6-22-113 4-97 24-83 64-1-2 0"/><path d="M0 35V-68m0 40 19-22M0-12l-22-27" stroke="#153f35" stroke-width="4" fill="none"/></g>
+ <g id="wheel"><circle r="25" fill="#193333"/><circle r="14" fill="#fff2d9"/><circle r="7" fill="#b47c49"/></g>
+ <filter id="noise"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<g class="moon" fill="#ffeab7"><path d="M458 17a42 42 0 1 0 45 60A44 44 0 0 1 458 17"/>
+<circle cx="308" cy="64" r="2"/><circle cx="197" cy="29" r="2"/><circle cx="520" cy="25" r="2"/><circle cx="571" cy="65" r="2"/></g>
+
+<path class="skyline" d="M30 232v-50h40v-27h24v-8h11v8h17v30h46v-53h30v-19h7v19h24v43h32v-75h12v-8h13v8h15v76h54v-31h51v28h120v-56h29v25h34v90" fill="#785966"/>
+<path class="gate" d="M350 226v-23h12V97h-9V80h17V64h20V50h57v14h21v16h17v17h-10v106h12v23h-45v-82a24 24 0 00-48 0v82" fill="#c76638"/>
+<path d="M354 92h130m-115 8v96m99-96v96M391 58h55" fill="none" stroke="#963e27" stroke-width="5"/>
+<path d="M382 77h73" stroke="#ffcf8c" stroke-width="6"/>
+
+
+<use href="#tree" transform="translate(103 206) scale(.72)"/><use class="eastTree" href="#tree" transform="translate(555 185) scale(1.44)"/><use href="#tree" transform="translate(605 210) scale(.73)"/>
+<path d="M4 239q80-43 163-20l286 1q99-67 203 15l-116 9H94" fill="#174638"/>
+<g transform="translate(12 -2)">
+<use href="#wheel" x="194" y="216"/><use href="#wheel" x="369" y="216"/>
+<path d="M166 207q7-55 86-47l28 39h32l31-61 22 4-17 44-25 30h-60l-17-11Z" fill="#e24a22" stroke="#782e20" stroke-width="3"/>
+<path d="M333 207q23-44 66-9l-1 9" fill="#f9692e"/>
+<path d="M344 144l-4-17h28l-4 17" fill="#db4222"/><ellipse cx="369" cy="136" rx="6" ry="10" fill="#fff4c7"/>
+<rect x="193" y="154" width="83" height="13" rx="6" fill="#142f2b"/>
+<path d="M257 146l46 9-5 37h-17l-3-23-35-9Z" fill="#222f42"/>
+<path d="M280 190h20l13 8h-34" fill="#fff2d6"/>
+<path d="M229 151q4-47 36-69l22 9 2 59Z" fill="#175346"/>
+<path d="M271 104l29 30 40-3" stroke="#31795a" stroke-width="20" stroke-linecap="round" fill="none"/>
+<path d="M343 132h9" stroke="#482823" stroke-width="12" stroke-linecap="round"/>
+<path d="M263 70h32l3 10-7 1-1 13h-24" fill="#9f492b"/>
+<path d="M262 89q-17-8-5-28 18-22 42 4l-20 4-4 20" fill="#162f30"/>
+<path d="M253 70q9-40 46-13l4 10Z" fill="#f04a26"/>
+<path class="scarf" d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#e84324" stroke-width="19"/>
+<path class="scarf" d="M284 90C231 106 231 43 173 74S97 54 54 95" fill="none" stroke="#ffb62d" stroke-width="19" stroke-dasharray="4 23"/>
+<rect x="151" y="111" width="76" height="47" rx="8" fill="#ffb536"/>
+<rect x="147" y="98" width="85" height="23" rx="10" fill="#f86234"/>
+<rect x="147" y="98" width="85" height="23" rx="10" fill="url(#knit)"/>
+<path d="M168 98v60m43-60v60" stroke="#fff1cd" stroke-width="7"/>
+</g>
+<path d="M6 239Q24 160 75 236m500-1q49-94 80 0" fill="#28634b"/>
+
+</g></svg>

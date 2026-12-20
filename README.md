@@ -1,6 +1,4 @@
-# Dhaaga
-
-**Weaving warmth together**
+![Dhaaga — Weaving warmth together](docs/art/header.svg)
 
 [Open the live demo](https://main.d2mqg34qa26fdk.amplifyapp.com/) | [How routes work](docs/DELIVERY.md) | [Run locally](#run-locally)
 
@@ -36,10 +34,11 @@ The third method in the demo plans for five volunteers at once. It delivered **2
 
 ## Follow a donation
 
-1. **Collection centres** list available supplies, opening hours and contacts.
-2. **Donation centres** request items and flag urgent needs with a deadline.
-3. **Volunteers** choose a route, adjust quantities and decide whether to take an extra stop. Booking reserves the items so another volunteer cannot take the same stock.
-4. **The receiving centre** confirms what arrived. If the volunteer found fewer items at pickup, the missing quantity is available for another trip.
+![Collection centres list supplies, shelters ask for items, volunteers make the trip and shelters confirm what arrived.](docs/art/delivery.svg)
+
+**Only room for two jackets?** Book two and leave the rest for another volunteer. If the centre has fewer than expected, record what you picked up so the shelter can still get the rest.
+
+[See how one extra stop brings 11 more items in 6 minutes](docs/DELIVERY.md) | [What if two people book at once?](docs/DELIVERY.md#what-if-two-people-book-at-once)
 
 The public demo uses shared fictional accounts and Delhi centre hours. Use made-up details only.
 
@@ -55,6 +54,8 @@ node scripts/compare.js         # Check 100 runs
 
 ## Built on AWS
 
-Amplify hosts the site. API Gateway sends requests to Lambda. A conditional write in DynamoDB saves the booking, stock and request together. When two volunteers race for the same items, the second request must recheck availability.
+![Amplify serves the website. API Gateway passes requests to Lambda, which checks the trip. DynamoDB saves the booking.](docs/art/aws.svg)
+
+Dhaaga saves the booking and stock change together. If two people try to take the last jacket, [only one can book it](docs/SETUP.md#how-booking-works).
 
 [Routing code](app/routing.js) | [Booking logic](app/drive.js) | [Database writes](app/lambda.js) | [AWS setup](docs/SETUP.md) | [Infrastructure](template.yaml)

@@ -31,3 +31,15 @@ node --test
 ```
 
 The integration test sends competing requests to two local server processes sharing a database, changes the allocation after a claim, checks who may confirm delivery, and verifies persistence after a restart.
+
+## What the original coordinator planned
+
+The public coordinator at /?desk uses [scheduler.js](../../app/scheduler.js) and [workflow.js](../../app/workflow.js). It answers “Which collection points should we send volunteers to for this shelter?” The account pilot answers “Which useful trip can I take from here now?” These use separate records. A coordinator booking does not appear in the pilot.
+
+1. **Count unmet demand.** For every request line, subtract delivered and reserved quantities from the requested total. Five requested, one received and two on the way leaves two to find. The item name ignores case. Age group must match exactly. An ungrouped blanket is a separate variant. The current version puts high-priority lines first when allocating.
+2. **Find possible sources.** Ignore empty stock and items the shelter does not need. Group remaining stock by collection point. The coordinator supplies estimated minutes from each point to the shelter.
+3. **Build a comparison.** Visit points in ascending travel time, allocating as much as possible to matching requests. Charge each used point its travel time plus eight minutes for handoffs. Different items from that point travel together. Each used point represents a separate trip.
+4. **Try alternative combinations.** For up to 12 matching points, the planner tries every nonempty subset, at most 4,095. It allocates within each subset in the same nearest-first order. It compares plans by most units covered, then fewest combined volunteer minutes, then fewest trips. Shortages remain visible. This is exhaustive over subsets under that allocation rule. It does not search all stop orders or assign a fleet.
+5. **Check before booking.** Preview returns a fingerprint of the plan. Confirm recomputes it using current stock and demand. A mismatch requires another preview. A confirmed plan reserves the stock and demand together. A volunteer can claim a bundle and add eligible extras at the same point.
+
+For example, imagine two small points five and six minutes from a shelter with complementary stock. Together they cover all 16 items in (5 + 8) + (6 + 8) = 27 volunteer minutes. A larger point 12 minutes away covers all 16 in 12 + 8 = 20 minutes. The original planner chooses the larger point. It lacks the volunteer's first leg and opening windows, so that conclusion could change for a real volunteer.
