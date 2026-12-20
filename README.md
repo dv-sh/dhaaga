@@ -1,5 +1,7 @@
 # Blanket Run
 
+[Open Dhaaga on AWS Amplify](https://main.d2mqg34qa26fdk.amplifyapp.com/). The public demo uses shared fictional accounts and Delhi centre hours. Use made-up details only.
+
 **Dhaaga pilot** — run `node server.js` and open [the account workspace](http://localhost:3000/drive.html) on the default port. Choose Volunteer as Dev and review the optional stop on the Saket trip. See [how delivery planning works](DELIVERY.md). Use fictional data only. The public coordinator below remains a separate demo.
 
 Blanket Run helps a winter donation drive match stock at collection points to shelter requests and coordinate volunteer pickups.
@@ -52,6 +54,6 @@ Open `drive.html` for the account-based Dhaaga app. The separate coordinator pro
 
 1. In an authorized AWS account, use the AWS SAM CLI from this directory to run `sam build` and `sam deploy --guided`. For the local presentation set `AllowedOrigin` to `http://localhost:3009` and `DelhiDemo` to `true` for the expanded sample on a new drive. The stack creates API Gateway, Lambda, a DynamoDB table, and the Lambda execution role.
 2. Save the stack’s `ApiBaseUrl` in `.local/api-3009.txt` without an `/api` suffix. Run `$env:PORT=3009; node server.js` in PowerShell and open `http://localhost:3009/drive.html`. Add `?local` for SQLite.
-3. For a hosted demo, set the API base in `web/config.js` and deploy the contents of `web/` to Amplify Hosting. Use `drive.html` as the landing page. Redeploy the backend stack with `AllowedOrigin` set to the Amplify site origin. CORS lets the browser call the API from that origin. Anyone with direct API access can still send requests to this demo.
+3. For Amplify Hosting, run `python scripts/package-site.py <ApiBaseUrl>` with the API origin. Manually deploy `.local/dhaaga-site.zip` to the main branch of an Amplify WEB app. Set `HostedOrigin` on the SAM stack to the HTTPS branch origin without a trailing slash, keeping `AllowedOrigin` set for the local dashboard. The archive uses the account app as both the root page and `drive.html`. Every frontend change needs a fresh archive and deployment. CORS does not restrict direct API calls.
 
 AWS deployment requires a signed-in account with permissions to create the resources. Keep credentials outside the repository and browser code.

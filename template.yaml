@@ -7,10 +7,17 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
+  HostedOrigin:
+    Type: String
+    Default: ''
+    Description: Optional Amplify HTTPS origin without a trailing slash
   AllowedOrigin:
     Type: String
     Default: http://localhost:3000
     Description: Frontend origin without a trailing slash, such as the Amplify site URL
+
+Conditions:
+  HasHostedOrigin: !Not [!Equals [!Ref HostedOrigin, '']]
 
 Resources:
   PickupApi:
@@ -25,6 +32,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
           - !Ref AllowedOrigin
+          - !If [HasHostedOrigin, !Ref HostedOrigin, !Ref "AWS::NoValue"]
         AllowMethods:
           - GET
           - POST
